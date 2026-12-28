@@ -2873,6 +2873,29 @@ body[data-theme="cute"] {
   }
 }
 
+/* Four tabs in half of a small phone's long side, with room for a wider fallback font. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) and (max-width: 740px) {
+  #menu {
+    gap: 2px;
+  }
+
+  #menu button {
+    min-width: 0;
+    padding: 8px 2px;
+    font-size: 0.75rem;
+  }
+
+  [data-theme="cyberpunk"] #menu button {
+    font-size: 0.65rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) and (max-width: 600px) {
+  #menu button span {
+    display: none;
+  }
+}
+
 /* Short upright phones, such as an iPhone SE with Safari's bars showing. */
 @media (max-width: 600px) and (max-height: 600px) and (orientation: portrait) {
   #wheelContainer {

@@ -74,11 +74,13 @@ test('Tab stays inside an open dialog', async ({ page, isMobile }) => {
   }
 });
 
-for (const [width, height] of [[667, 331], [844, 340]]) {
+for (const [width, height] of [[568, 320], [667, 331], [844, 340]]) {
   test(`on its side at ${width}x${height}, a phone shows the game and its button together`, async ({ page, isMobile }) => {
     test.skip(!isMobile, 'phones only');
     await page.setViewportSize({ width, height });
     await open(page, { storage: { wheelOptions: options, wheelGroups: groups } });
+    // Android and Linux fall back to wider fonts than a Mac does.
+    await page.addStyleTag({ content: '#menu button { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
     for (const [tab, game] of [['#menuWheel', '#wheelContainer'], ['#menuSlot', '#slotMachine'], ['#menuGacha', '#gachaMachine'], ['#menuCard', '.card >> nth=0']]) {
       await page.click(tab);
       await expect(page.locator(game)).toBeInViewport({ ratio: 1 });

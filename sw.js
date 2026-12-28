@@ -5,10 +5,10 @@
 // offline copy never mixes a new page with old scripts.
 //
 // `npm run stamp` fills in these two; do not edit them by hand.
-const RELEASE = 'd57937b0';
+const RELEASE = '42bd0426';
 const FILES = [
   './',
-  'styles.css?v=9e25d3a4',
+  'styles.css?v=e61b77fe',
   'theme.js?v=c64a8360',
   'gacha.js?v=49f0db4c',
   'wheel.js?v=807d33bb',
