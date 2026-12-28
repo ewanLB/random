@@ -106,7 +106,8 @@ if (themeSelect) {
   themeSelect.addEventListener('change', (e) => {
     currentTheme = e.target.value;
     document.body.dataset.theme = currentTheme;
-    loadThemeFonts(currentTheme);
+    loadThemeFonts(currentTheme, redrawInWheelFont);
+    setThemeBar(currentTheme);
     writeText('wheelTheme', currentTheme);
     drawRouletteWheel();
     updateOptionList();
@@ -138,6 +139,23 @@ if (document.fonts && document.fonts.addEventListener) {
 
 const popupSound = new Audio('clap.m4a');
 let muted = readText('wheelMuted') === 'true';
+
+function wheelFont() {
+  if (currentTheme === 'cute') return `600 16px ${CUTE_FONT}`;
+  if (currentTheme === 'cyberpunk') return 'bold 16px "Orbitron", sans-serif';
+  if (currentTheme === 'casino') return 'bold 16px "Playfair Display", serif';
+  return 'bold 16px "Inter", sans-serif';
+}
+
+// Safari does not report a font that only the canvas asked for, so the first wheel stayed
+// in the fallback font until something else redrew it. Ask for it by name instead.
+function redrawInWheelFont() {
+  if (!document.fonts || !document.fonts.load) return;
+  document.fonts.load(wheelFont(), options.map(o => o.text).join(''))
+    .then(() => drawRouletteWheel(), () => { /* offline: the fallback font stays */ });
+}
+
+window.addEventListener('load', redrawInWheelFont);
 
 function cryptoRandom() {
   const array = new Uint32Array(1);
@@ -525,7 +543,9 @@ function positionIconPicker(anchor) {
   // Flip above the row when the popover would hang off the bottom of the window.
   const below = rect.bottom + gap;
   const above = rect.top - gap - height;
-  const top = below + height > window.innerHeight && above > 0 ? above : below;
+  let top = below + height > window.innerHeight && above > 0 ? above : below;
+  // A short window (a small phone, or any phone on its side) has room for neither.
+  top = Math.max(gap, Math.min(top, window.innerHeight - height - gap));
   // Page coordinates, so the popover stays glued to its row while the page scrolls.
   iconPicker.style.left = `${left + window.scrollX}px`;
   iconPicker.style.top = `${top + window.scrollY}px`;
@@ -541,7 +561,8 @@ function openIconPicker(option, button) {
   iconPicker.style.display = 'flex';
   positionIconPicker(button);
   button.focus();
-  openDialog(iconPicker, iconSearch);
+  // On a touch screen, focusing the search box would bring up the keyboard over the icons.
+  openDialog(iconPicker, matchMedia('(pointer: coarse)').matches ? iconPicker : iconSearch);
 }
 
 function closeIconPicker() {
@@ -1048,9 +1069,9 @@ function closeShareModal() {
 
 let pendingShare = null;
 
-function readShareCode() {
-  const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
-  return hashParams.get(SHARE_PARAM) || new URLSearchParams(location.search).get(SHARE_PARAM);
+function readShareCode(url) {
+  const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+  return hashParams.get(SHARE_PARAM) || new URLSearchParams(url.search).get(SHARE_PARAM);
 }
 
 function clearShareCode() {
@@ -1070,11 +1091,25 @@ function closeShareLoadModal() {
 }
 
 function handleSharedLink() {
-  const code = readShareCode();
+  const code = readShareCode(location);
   if (!code) return;
   const data = decodeShare(code);
   clearShareCode();
-  if (!data) return;
+  if (data) offerShared(data);
+}
+
+// The code in a share link somebody pasted, or null for any other text, including links to
+// other sites, which are fine as options.
+function pastedShareCode(text) {
+  try {
+    const url = new URL(text);
+    return url.origin === location.origin ? readShareCode(url) : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function offerShared(data) {
   pendingShare = data;
 
   shareLoadInfo.textContent = '';
@@ -1340,12 +1375,12 @@ function paintWheel(face, hub, clear = true) {
   const blur = px => px * wheelRatio;
 
   // Theme-specific settings
-  let strokeColor, strokeWidth, shadowColor, shadowBlur, fontMain, fontIcon, textColor;
+  let strokeColor, strokeWidth, shadowColor, shadowBlur, fontIcon, textColor;
+  let fontMain = wheelFont();
 
   if (currentTheme === 'cute') {
     strokeColor = '#fff';
     strokeWidth = 3;
-    fontMain = `600 16px ${CUTE_FONT}`;
     fontIcon = `32px ${CUTE_FONT}`;
     textColor = CUTE_INK;
     ctx.shadowColor = 'transparent';
@@ -1354,7 +1389,6 @@ function paintWheel(face, hub, clear = true) {
     strokeWidth = 2;
     shadowColor = '#00f3ff';
     shadowBlur = 15;
-    fontMain = 'bold 16px "Orbitron", sans-serif';
     fontIcon = '32px "Orbitron", sans-serif';
     textColor = '#e0e0e0';
     ctx.shadowColor = shadowColor;
@@ -1364,7 +1398,6 @@ function paintWheel(face, hub, clear = true) {
     strokeWidth = 2;
     shadowColor = 'rgba(0,0,0,0.5)';
     shadowBlur = 10;
-    fontMain = 'bold 16px "Playfair Display", serif';
     fontIcon = '32px "Playfair Display", serif';
     textColor = '#fff';
     ctx.shadowColor = shadowColor;
@@ -1374,7 +1407,6 @@ function paintWheel(face, hub, clear = true) {
     strokeWidth = 4;
     shadowColor = 'rgba(0,0,0,0.1)';
     shadowBlur = 5;
-    fontMain = 'bold 16px "Inter", sans-serif';
     fontIcon = '32px "Inter", sans-serif';
     textColor = '#2d3748';
     ctx.shadowColor = shadowColor;
@@ -2068,7 +2100,20 @@ addForm.addEventListener('submit', function (e) {
     showFieldError(newItemInput, addError, 'Type something to add as an option.');
     return;
   }
+  // On an iPhone the installed app and Safari keep separate data, and links only ever open
+  // in Safari, so pasting one here is the way to bring options into the app.
+  const code = pastedShareCode(value);
+  const shared = code && decodeShare(code);
+  if (code && !shared) {
+    showFieldError(newItemInput, addError, 'This share link is damaged or incomplete.');
+    return;
+  }
   clearFieldError(newItemInput, addError);
+  if (shared) {
+    newItemInput.value = '';
+    offerShared(shared);
+    return;
+  }
   options.push({ text: value, active: true, icon: getUniqueIcon() });
   arc = wedgeAngle();
   saveOptions();
@@ -2231,4 +2276,33 @@ document.addEventListener('keydown', function (e) {
   if (dialog === saveConfirmModal) return closeSaveConfirm();
   if (dialog === confirmModal) return closeConfirm();
   if (dialog === modalOverlay) return closeWinnerModal();
+});
+
+// Opening index.html straight from disk is supported, and has no service workers.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // After load, so storing the offline copy does not compete with showing the page.
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* the page works without it */ });
+  });
+}
+
+// Chrome and Edge announce that the page can be installed. Safari never does; there it is
+// Share > Add to Home Screen.
+let installPrompt = null;
+const installButton = document.getElementById('installButton');
+
+window.addEventListener('beforeinstallprompt', e => {
+  installPrompt = e;
+  installButton.hidden = false;
+});
+
+installButton.addEventListener('click', () => {
+  // A prompt can only be shown once; the browser sends a new event if it is dismissed.
+  installButton.hidden = true;
+  if (installPrompt) installPrompt.prompt();
+  installPrompt = null;
+});
+
+window.addEventListener('appinstalled', () => {
+  installButton.hidden = true;
 });

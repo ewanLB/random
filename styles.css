@@ -1388,6 +1388,15 @@ body {
   padding: 8px 14px;
 }
 
+#installButton {
+  margin: 0 8px 0 auto;
+  padding: 8px 14px;
+}
+
+#installButton[hidden] {
+  display: none;
+}
+
 #themeSelect {
   padding: 8px 12px;
   border-radius: 8px;
@@ -1701,6 +1710,12 @@ body {
   box-shadow: var(--panel-shadow);
   color: var(--text-color);
   font-family: var(--font-main);
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+}
+
+#iconPicker:focus {
+  outline: none;
 }
 
 [data-theme="glass"] #iconPicker {
@@ -1717,6 +1732,7 @@ body {
 
 .icon-picker-body {
   max-height: 240px;
+  min-height: 0;
   overflow-y: auto;
   /* Don't hand the scroll on to the page once the list bottoms out. */
   overscroll-behavior: contain;
@@ -1904,15 +1920,12 @@ body {
     margin-top: 0;
   }
 
-  /* iOS zooms the page when a control with smaller text is focused. */
-  #themeSelect {
-    font-size: 1rem;
-  }
-
   #wheelContainer {
     /* 90vw ignores the 20px body padding, so the wheel used to stick out of
        the viewport and add a horizontal scrollbar on narrow phones. */
     width: min(90vw, 100%);
+    /* On a short phone, give up some wheel to keep the button on the first screen. */
+    width: min(90vw, 100%, max(210px, 100svh - 302px));
     height: auto;
     aspect-ratio: 1 / 1;
     /* The canvas already leaves a margin of its own around the wheel. */
@@ -2019,6 +2032,11 @@ body {
   #controlsContainer {
     gap: 8px;
     margin-top: 24px;
+  }
+
+  /* Keep Add beside its field rather than on a line of its own. */
+  #addForm {
+    flex-wrap: nowrap;
   }
 }
 
@@ -2219,5 +2237,205 @@ body[data-theme="cute"] {
 @media (prefers-reduced-motion: reduce) {
   [data-theme="cute"] #modalOverlay .modal .icon {
     animation: none;
+  }
+}
+
+/* ---------- Phones: last, so it outranks the rules above ---------- */
+
+/* Fingers need more to aim at than a mouse does. */
+@media (pointer: coarse) {
+  #themeSelect,
+  #optionList li input[type="text"],
+  #optionList li .icon-btn {
+    min-height: 36px;
+  }
+
+  /* The native control ignores min-height in Safari, so draw the arrow ourselves. */
+  #themeSelect {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 150px;
+    padding: 6px 32px 6px 12px;
+    background-image:
+      linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(-45deg, transparent 50%, currentColor 50%);
+    background-position: right 17px center, right 12px center;
+    background-repeat: no-repeat;
+    background-size: 5px 5px;
+  }
+
+  /* iOS zooms the page when a control with text under 16px is focused. */
+  #themeSelect,
+  #optionList li input[type="text"],
+  #shareLinkInput,
+  .icon-picker-search,
+  .icon-picker-foot .ant-input {
+    font-size: 16px;
+  }
+}
+
+/* A phone on its side: the game on the left, everything else beside it. Stacked, the wheel
+   was taller than the screen and its button was a scroll away. The minimum width keeps an
+   upright phone out of this when its keyboard takes up half the screen. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
+  body {
+    display: grid;
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* The last row takes up the slack, so a tall game does not spread the others out. */
+    grid-template-rows: repeat(7, auto) 1fr;
+    column-gap: 20px;
+    padding: 10px 16px;
+  }
+
+  #topBar,
+  #groupPanel,
+  #title,
+  #menu,
+  #emptyHint,
+  #startButton,
+  #controlsContainer,
+  #optionList {
+    grid-column: 2;
+  }
+
+  #wheelContainer,
+  #cardContainer,
+  #slotContainer {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    align-self: start;
+    justify-self: center;
+  }
+
+  #wheelContainer,
+  #slotContainer {
+    position: sticky;
+    top: 10px;
+  }
+
+  #wheelContainer {
+    width: min(100%, 100vh - 20px);
+    width: min(100%, 100svh - 20px);
+    height: auto;
+    aspect-ratio: 1 / 1;
+    margin: 0;
+  }
+
+  #arrow {
+    width: 40px;
+    height: 50px;
+    top: -6px;
+  }
+
+  #arrow::after {
+    border-width: 32px 16px 0;
+  }
+
+  #topBar,
+  #groupPanel {
+    margin-bottom: 6px;
+  }
+
+  #groupPanel {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  #groupToggle {
+    padding: 8px 0;
+  }
+
+  #title {
+    margin: 0 0 6px;
+    font-size: 1.5em;
+  }
+
+  #menu {
+    display: flex;
+  }
+
+  #menu button {
+    flex: 1;
+    padding: 8px 4px;
+  }
+
+  #startButton,
+  #wheelContainer ~ #startButton {
+    margin: 10px auto 0;
+    padding: 10px 28px;
+  }
+
+  #controlsContainer {
+    align-content: start;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  #optionList {
+    align-content: start;
+    width: 100%;
+    margin: 14px 0;
+  }
+
+  #optionList li {
+    width: 100%;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+  }
+
+  #optionList li input[type="text"] {
+    flex: 1;
+  }
+
+  #cardContainer {
+    grid-template-columns: repeat(auto-fill, 110px);
+    gap: 12px;
+    width: 100%;
+    margin-top: 4px;
+  }
+
+  .card {
+    width: 110px;
+    height: 150px;
+  }
+
+  /* A card this short has room for the name or a big question mark, not both. */
+  .card-face.front::after {
+    font-size: 1.7em;
+    line-height: 1.2;
+  }
+
+  .card-face .card-text {
+    flex: none;
+    -webkit-line-clamp: 2;
+  }
+
+  :root {
+    --reel-w: min(80px, 11vw);
+    --reel-item-h: 120px;
+    --reel-dot: min(64px, 9vw);
+  }
+
+  #slotContainer {
+    top: 24px;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  #slotMachine {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .reel {
+    font-size: 2.2em;
+  }
+}
+
+/* Short upright phones, such as an iPhone SE with Safari's bars showing. */
+@media (max-width: 600px) and (max-height: 600px) and (orientation: portrait) {
+  #wheelContainer {
+    width: min(90vw, 100%, max(200px, 100svh - 342px));
   }
 }

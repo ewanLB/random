@@ -22,7 +22,9 @@ and spin a wheel to randomly choose one.
 - One-click sharing: copy a link that carries your options to anyone else
 - Destructive actions (reset, delete a group, overwrite a saved name) ask first
 - Keyboard and screen-reader friendly: every mode can be played without a mouse
-- On small screens the saved groups fold away, so the wheel fits the first screen
+- Made for phones: the wheel and its button share the first screen, side by side when the
+  phone is turned, and saved groups fold away
+- Installs as an app and works offline
 - Honours the system's reduced-motion setting
 - Uses `window.crypto.getRandomValues` for stronger randomness
 
@@ -40,6 +42,17 @@ after loading, a shared group is also stored under its name so they can reload i
 later. The fragment stays in the browser and is never sent to a server, so this
 works on GitHub Pages with no backend. Very long lists make long links — some chat
 apps truncate them, and a warning appears past ~4000 characters.
+
+A share link can also be pasted into the **Add option** field.
+
+## Installing
+
+In Chrome and Edge an **Install app** button appears at the top. On an iPhone or iPad use
+Safari's **Share → Add to Home Screen**. After the first visit the page opens without a
+connection, installed or not.
+
+On iPhones the installed app keeps its own data, separate from Safari's. To bring options
+over, press **Share** in Safari and paste the link into the app's **Add option** field.
 
 ## Icons
 
@@ -68,10 +81,14 @@ The site has no build step: what is in the repository is what GitHub Pages serve
 | `styles.css` | All styling; each theme is a `[data-theme="…"]` block |
 | `theme.js` | Picks the theme before the first paint |
 | `wheel.js` | Everything else |
+| `sw.js` | The offline copy; online, the network always comes first |
+| `manifest.webmanifest`, `icon-*.png` | How the installed app looks |
+| `scripts/stamp.js` | Marks files with their version, see below |
 | `tests/` | Playwright tests, run on every push |
 
-`index.html` loads the CSS and JS with a `?v=` number. Raise it whenever one of those
-files changes, so nobody gets the new page with an old cached script.
+Run `npm run stamp` before committing any change to the site. It updates the `?v=` marks in
+`index.html` and the file list in `sw.js`, so nobody gets a new page with an old cached
+script. The tests fail if it was forgotten.
 
 The tests need Node 20 or newer:
 

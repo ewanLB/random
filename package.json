@@ -7,6 +7,7 @@
   },
   "scripts": {
     "start": "node tests/server.js",
+    "stamp": "node scripts/stamp.js",
     "test": "playwright test"
   },
   "devDependencies": {

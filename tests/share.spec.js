@@ -63,3 +63,24 @@ test('a damaged link is ignored', async ({ page }) => {
   await expect(page.locator('#shareLoadModal')).toBeHidden();
   expect(await rowTexts(page)).toEqual(['Sushi', 'Steak', 'Ramen']);
 });
+
+// On an iPhone the installed app has storage of its own and links open in Safari instead.
+test('pasting a share link into the option field offers to load it', async ({ page, baseURL }) => {
+  await open(page, { storage: { wheelOptions: LUNCH } });
+  await page.fill('#newItem', baseURL + OLD_LINK);
+  await page.click('#addForm button');
+  await expect(page.locator('#shareLoadInfo')).toContainText('午餐');
+  await page.click('#shareLoadOk');
+  expect(await rowTexts(page)).toEqual(['壽司', 'Steak & <b>chips</b>']);
+  await expect(page.locator('#newItem')).toHaveValue('');
+});
+
+test('a cut-off share link says so; other links are ordinary options', async ({ page, baseURL }) => {
+  await open(page, { storage: { wheelOptions: LUNCH } });
+  await page.fill('#newItem', baseURL + OLD_LINK.slice(0, 40));
+  await page.click('#addForm button');
+  await expect(page.locator('#addError')).toContainText('damaged or incomplete');
+  await page.fill('#newItem', 'https://example.com/?s=pizza');
+  await page.click('#addForm button');
+  expect(await rowTexts(page)).toEqual(['Sushi', 'Steak', 'Ramen', 'https://example.com/?s=pizza']);
+});

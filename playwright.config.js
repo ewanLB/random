@@ -10,7 +10,9 @@ module.exports = defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${port}/`,
-    trace: 'retain-on-failure'
+    trace: 'retain-on-failure',
+    // Only pwa.spec.js wants one; elsewhere it would answer requests a test means to intercept.
+    serviceWorkers: 'block'
   },
   webServer: {
     command: 'node tests/server.js',

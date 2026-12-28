@@ -65,3 +65,42 @@ test('Tab stays inside an open dialog', async ({ page, isMobile }) => {
     expect(await page.evaluate(() => !!document.activeElement.closest('#groupNameModal'))).toBe(true);
   }
 });
+
+for (const [width, height] of [[667, 331], [844, 340]]) {
+  test(`on its side at ${width}x${height}, a phone shows the game and its button together`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phones only');
+    await page.setViewportSize({ width, height });
+    await open(page, { storage: { wheelOptions: options, wheelGroups: groups } });
+    for (const [tab, game] of [['#menuWheel', '#wheelContainer'], ['#menuSlot', '#slotMachine'], ['#menuCard', '.card >> nth=0']]) {
+      await page.click(tab);
+      await expect(page.locator(game)).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('#startButton')).toBeInViewport({ ratio: 1 });
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+    }
+  });
+}
+
+for (const [width, height] of [[320, 568], [375, 548], [667, 331]]) {
+  test(`the icon picker fits a ${width}x${height} phone and leaves the keyboard down`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phones only');
+    await page.setViewportSize({ width, height });
+    await open(page, { storage: { wheelOptions: options } });
+    for (const row of [0, 5]) {
+      await page.locator('#optionList .icon-btn').nth(row).click();
+      await expect(page.locator('#iconPicker')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('#iconSearch')).not.toBeFocused();
+      await page.keyboard.press('Escape');
+    }
+  });
+}
+
+test('controls are big enough to touch, and focusing one does not zoom the page', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  await open(page, { storage: { wheelOptions: options } });
+  const fields = page.locator('#themeSelect, #newItem, #optionList input[type="text"], #shareLinkInput, #iconSearch, #iconCustom, #groupNameInput');
+  const sizes = await fields.evaluateAll(els => els.map(el => [el.id, parseFloat(getComputedStyle(el).fontSize)]));
+  expect(sizes.filter(([, size]) => size < 16)).toEqual([]);
+  const targets = page.locator('#themeSelect, #optionList input[type="text"], #optionList .icon-btn');
+  const heights = await targets.evaluateAll(els => els.map(el => el.getBoundingClientRect().height));
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(36);
+});

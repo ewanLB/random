@@ -16,6 +16,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#fff6ea">
+  <meta name="apple-mobile-web-app-title" content="Random Wheel">
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,11 +26,11 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;700&family=Orbitron:wght@400;700;900&family=Roboto:wght@400;500&display=swap"
     rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=e7d677b6">
 </head>
 
 <body data-theme="glass">
-  <script src="theme.js?v=2"></script>
+  <script src="theme.js?v=c64a8360"></script>
   <header id="topBar">
     <select id="themeSelect" aria-label="Theme">
       <option value="cute">Cute</option>
@@ -35,6 +38,8 @@
       <option value="casino">Casino Royale</option>
       <option value="cyberpunk">Cyberpunk</option>
     </select>
+    <!-- Shown only where the browser offers to install the page. -->
+    <button id="installButton" class="ant-btn" title="Install this as an app" hidden>Install app</button>
     <button id="muteButton" class="ant-btn" title="Mute or unmute sounds" aria-label="Mute or unmute sounds">🔊</button>
   </header>
 
@@ -91,7 +96,7 @@
     <div id="addError" class="field-error" role="alert" hidden></div>
   </div>
   <ul id="optionList"></ul>
-  <div id="iconPicker" role="dialog" aria-modal="true" aria-label="Choose an icon" style="display:none;">
+  <div id="iconPicker" role="dialog" tabindex="-1" aria-modal="true" aria-label="Choose an icon" style="display:none;">
     <input id="iconSearch" type="search" class="ant-input icon-picker-search" placeholder="Search icons"
       aria-label="Search icons" autocomplete="off">
     <div id="iconPickerBody" class="icon-picker-body"></div>
@@ -204,7 +209,7 @@
       </div>
     </div>
   </div>
-  <script src="wheel.js?v=3"></script>
+  <script src="wheel.js?v=a33ac177"></script>
 </body>
 
 </html>
