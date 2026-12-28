@@ -1266,7 +1266,54 @@ function drawCuteTrim(center, outer, inner) {
   ctx.restore();
 }
 
+// While the wheel turns, only its angle changes, yet every frame used to blur every shadow
+// and lay out every label again: 60ms a frame in Casino without a GPU, once the canvas was
+// drawn at device resolution. A spin paints the wheel once and turns that picture instead.
+let spinLayers = null;
+
 function drawRouletteWheel() {
+  // Whatever changed (theme, options, size, a font arriving), a running spin repaints.
+  spinLayers = null;
+  paintWheel(true, true);
+}
+
+function copyCanvas() {
+  const copy = document.createElement('canvas');
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  copy.getContext('2d').drawImage(canvas, 0, 0);
+  return copy;
+}
+
+function drawSpinFrame() {
+  // The cat's eyes move, and it has no shadows to pay for, so Cute draws its hub live.
+  const liveHub = currentTheme === 'cute';
+  if (!spinLayers) {
+    paintWheel(true, false);
+    const face = copyCanvas();
+    let hub = null;
+    if (!liveHub) {
+      paintWheel(false, true);
+      hub = copyCanvas();
+    }
+    spinLayers = { face, hub, angle: startAngle };
+  }
+  const middle = canvas.width / 2;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.shadowColor = 'transparent';
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.translate(middle, middle);
+  ctx.rotate(startAngle - spinLayers.angle);
+  ctx.drawImage(spinLayers.face, -middle, -middle);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (spinLayers.hub) ctx.drawImage(spinLayers.hub, 0, 0);
+  ctx.restore();
+  if (liveHub) paintWheel(false, true, false);
+}
+
+// The face turns (wedges and labels); the rim and the hub on top of it stay put.
+function paintWheel(face, hub, clear = true) {
   const active = options.filter(o => o.active);
   const size = wheelSize;
   const center = size / 2;
@@ -1288,7 +1335,7 @@ function drawRouletteWheel() {
     : Math.max(Math.min(wedgeSpan, wheelSpan) * 0.85, 24);
 
   ctx.setTransform(wheelRatio, 0, 0, wheelRatio, 0, 0);
-  ctx.clearRect(0, 0, size, size);
+  if (clear) ctx.clearRect(0, 0, size, size);
   // Shadows ignore the transform above, so scale those by hand.
   const blur = px => px * wheelRatio;
 
@@ -1341,7 +1388,7 @@ function drawRouletteWheel() {
     fontMain = fontMain.replace('16px', `${height}px`);
   }
 
-  for (let i = 0; i < active.length; i++) {
+  for (let i = 0; face && i < active.length; i++) {
     const angle = startAngle + i * arc;
     ctx.fillStyle = optionColor(active[i]);
 
@@ -1407,6 +1454,8 @@ function drawRouletteWheel() {
     ctx.fillText(label.text, 0, 0);
     ctx.restore();
   }
+
+  if (!hub) return;
 
   if (currentTheme === 'cute') {
     drawCuteTrim(center, outsideRadius, insideRadius);
@@ -1531,7 +1580,7 @@ function spin(e) {
   const step = () => {
     const progress = Math.min((performance.now() - startedAt) / duration, 1);
     startAngle = from + travel * (1 - (1 - progress) ** 3);
-    drawRouletteWheel();
+    drawSpinFrame();
     playTickIfNeeded();
     if (progress < 1) wheelFrame = requestAnimationFrame(step);
     else finishSpin();

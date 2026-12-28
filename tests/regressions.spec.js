@@ -164,3 +164,31 @@ test('reduced motion skips the fireworks and shortens the spin', async ({ page }
     return document.getElementById('fireworks');
   })).toBeNull();
 });
+
+for (const theme of ['cute', 'glass', 'casino', 'cyberpunk']) {
+  test(`a spin paints the ${theme} wheel once, and it looks the same as drawing it afresh`, async ({ page }) => {
+    await open(page, { storage: { wheelOptions: LUNCH, wheelTheme: theme }, clock: true });
+    await page.click('#wheel');
+    await page.clock.runFor(100);
+    const result = await page.evaluate(() => {
+      const pixels = () => ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const draw = CanvasRenderingContext2D.prototype.fillText;
+      let labels = 0;
+      CanvasRenderingContext2D.prototype.fillText = function (...args) { labels++; draw.apply(this, args); };
+      let difference = 0;
+      for (let i = 0; i < 5; i++) {
+        startAngle += 0.7;
+        drawSpinFrame();
+      }
+      const labelsDrawn = labels;
+      const spun = pixels();
+      drawRouletteWheel();
+      const fresh = pixels();
+      for (let i = 0; i < spun.length; i++) difference += Math.abs(spun[i] - fresh[i]);
+      return { labelsDrawn, difference: difference / spun.length };
+    });
+    expect(result.labelsDrawn).toBe(0);
+    // Turning a picture softens edges slightly; a missing or misplaced part is far more.
+    expect(result.difference).toBeLessThan(2.5);
+  });
+}
