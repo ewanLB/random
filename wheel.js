@@ -6,6 +6,7 @@ const addError = document.getElementById('addError');
 const resetButton = document.getElementById('resetButton');
 const optionList = document.getElementById('optionList');
 const iconList = document.getElementById('iconList');
+const emptyHint = document.getElementById('emptyHint');
 const modalOverlay = document.getElementById('modalOverlay');
 const modalContent = document.getElementById('modalContent');
 const menuWheel = document.getElementById('menuWheel');
@@ -51,36 +52,91 @@ const slotContainer = document.getElementById('slotContainer');
 const groupPanel = document.getElementById('groupPanel');
 
 
-let currentTheme = localStorage.getItem('wheelTheme') || 'glass';
-let currentMode = localStorage.getItem('wheelMode') || 'wheel'; // 'wheel', 'card', 'slot'
+/* ---------- Storage ---------- */
+
+// localStorage can be blocked, full, or hold something unreadable. Any of those used to
+// throw at startup, which left the page with no options and no way to add one.
+function readText(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (err) {
+    return null;
+  }
+}
+
+function writeText(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (err) { /* carry on with what is in memory */ }
+}
+
+function readList(key) {
+  const raw = readText(key);
+  if (raw === null) return [];
+  try {
+    const value = JSON.parse(raw);
+    if (Array.isArray(value)) return value;
+  } catch (err) { /* handled below */ }
+  // The next save overwrites this, so keep the original somewhere it can be rescued from.
+  if (raw !== 'null') writeText(`${key}Backup`, raw);
+  return [];
+}
+
+// The first version saved options as plain strings.
+function normalizeOptions(list) {
+  return list
+    .map(o => (typeof o === 'string' ? { text: o } : o))
+    .filter(o => o && typeof o === 'object' && 'text' in o)
+    .map(o => {
+      const option = { text: String(o.text), active: o.active !== false };
+      // An empty string is the picker's "None" and is kept; no icon at all gets one later.
+      if (typeof o.icon === 'string') option.icon = o.icon;
+      return option;
+    });
+}
+
+const MODES = ['wheel', 'card', 'slot'];
+
+let currentTheme = readText('wheelTheme') || 'glass';
+let currentMode = MODES.includes(readText('wheelMode')) ? readText('wheelMode') : 'wheel';
+const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 document.body.dataset.theme = currentTheme;
 if (themeSelect) {
   themeSelect.value = currentTheme;
   themeSelect.addEventListener('change', (e) => {
     currentTheme = e.target.value;
     document.body.dataset.theme = currentTheme;
-    localStorage.setItem('wheelTheme', currentTheme);
+    writeText('wheelTheme', currentTheme);
     drawRouletteWheel();
     updateOptionList();
     updateGroupList();
-    if (currentMode === 'card') initCards();
-    if (currentMode === 'slot') initSlot();
   });
 }
+
+// The canvas is drawn in CSS pixels and backed by device pixels; at 1:1 the wheel was
+// visibly soft on every phone and Retina screen.
+let wheelSize = 500;
+let wheelRatio = 1;
 
 function resizeCanvas() {
   // In card or slot mode the container is display:none, so clientWidth is 0. Writing that
   // to the canvas wiped the wheel, and nothing redrew it when the mode came back.
   if (!wheelContainer.clientWidth || !wheelContainer.clientHeight) return;
-  canvas.width = wheelContainer.clientWidth;
-  canvas.height = wheelContainer.clientHeight;
+  wheelSize = Math.min(wheelContainer.clientWidth, wheelContainer.clientHeight);
+  wheelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(wheelSize * wheelRatio);
+  canvas.height = canvas.width;
   drawRouletteWheel();
 }
 
 window.addEventListener('resize', resizeCanvas);
+// Canvas text does not redraw itself when its webfont arrives.
+if (document.fonts && document.fonts.addEventListener) {
+  document.fonts.addEventListener('loadingdone', () => drawRouletteWheel());
+}
 
-const popupSound = new Audio('clap.wav');
-let muted = localStorage.getItem('wheelMuted') === 'true';
+const popupSound = new Audio('clap.m4a');
+let muted = readText('wheelMuted') === 'true';
 
 function cryptoRandom() {
   const array = new Uint32Array(1);
@@ -96,11 +152,12 @@ function getRandomInt(min, max) {
   return Math.floor(getRandomFloat(min, max));
 }
 
-function shuffleOptions() {
-  for (let i = options.length - 1; i > 0; i--) {
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
     const j = getRandomInt(0, i + 1);
-    [options[i], options[j]] = [options[j], options[i]];
+    [arr[i], arr[j]] = [arr[j], arr[i]];
   }
+  return arr;
 }
 
 function sortOptions() {
@@ -224,15 +281,6 @@ const ICON_GROUPS = ICON_GROUP_SOURCE.map(group => ({
 
 const ICONS = ICON_GROUPS.reduce((all, group) => all.concat(group.icons.map(i => i.icon)), []);
 
-function shuffledIcons() {
-  const pool = ICONS.slice();
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = getRandomInt(0, i + 1);
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool;
-}
-
 function getAvailableIcons() {
   return ICONS.filter(ic => !options.some(o => o.icon === ic));
 }
@@ -247,40 +295,49 @@ function assignUniqueIcons(arr) {
   // Walking a shuffled pool instead of drawing at random keeps the first ICONS.length
   // options guaranteed distinct, and a longer list repeats in a fixed order rather than
   // doubling up two rows apart.
-  const pool = shuffledIcons();
+  const pool = shuffle(ICONS.slice());
   arr.forEach((o, i) => {
     o.icon = pool[i % pool.length];
   });
 }
 
-let options;
-let stored = JSON.parse(localStorage.getItem('wheelOptions'));
-const hasStoredOptions = !!(stored && stored.length);
-if (hasStoredOptions) {
-  options = typeof stored[0] === 'object' ? stored : stored.map(t => ({ text: t, active: true }));
-} else {
-  options = ['Option 1', 'Option 2', 'Option 3'].map(t => ({ text: t, active: true }));
+// Icons are whole characters: cutting at four UTF-16 units, as this used to, split joined
+// emoji such as 👨‍👩‍👧 into a broken half. Short text still fits, up to the same four units.
+function clampIcon(value) {
+  const text = String(value).trim();
+  if (text.length <= 4) return text;
+  const chars = window.Intl && Intl.Segmenter
+    ? Array.from(new Intl.Segmenter().segment(text), part => part.segment)
+    : [text];
+  let icon = chars[0].slice(0, 32);
+  for (const char of chars.slice(1)) {
+    if (icon.length + char.length > 4) break;
+    icon += char;
+  }
+  return icon;
 }
-if (hasStoredOptions) {
+
+const DEFAULT_OPTIONS = ['Option 1', 'Option 2', 'Option 3'];
+
+let options = normalizeOptions(readList('wheelOptions'));
+if (options.length) {
   // Keep the saved arrangement. Re-shuffling and re-assigning icons on every load
   // changed the emoji on each refresh, left the list out of sync with storage, and
   // made a shared link look different once the recipient reloaded.
   fillMissingIcons(options);
 } else {
-  shuffleOptions();
+  options = shuffle(normalizeOptions(DEFAULT_OPTIONS));
   assignUniqueIcons(options);
 }
 sortOptions();
 let startAngle = 0;
-let arc = Math.PI * 2 / countActive();
-let spinTimeout = null;
-let spinAngleStart = 0;
-let spinTime = 0;
-let spinTimeTotal = 0;
+let arc = wedgeAngle();
 let audioCtx;
 let lastTickIndex = -1;
 
-let groups = JSON.parse(localStorage.getItem('wheelGroups') || '[]');
+let groups = readList('wheelGroups')
+  .filter(g => g && typeof g.name === 'string' && Array.isArray(g.options))
+  .map(g => ({ name: g.name, options: normalizeOptions(g.options) }));
 
 /* ---------- Dialog plumbing ---------- */
 
@@ -537,9 +594,11 @@ iconPickerBody.addEventListener('keydown', e => {
 });
 
 // Anything the pool does not cover — a flag, a CJK character, a brand emoji.
-iconCustom.addEventListener('input', () => {
+iconCustom.addEventListener('input', e => {
   if (!iconPickerTarget) return;
-  const value = iconCustom.value.trim();
+  const value = clampIcon(iconCustom.value);
+  // Leave the field alone while an input method is still composing in it.
+  if (!e.isComposing && iconCustom.value.trim() !== value) iconCustom.value = value;
   setOptionIcon(iconPickerTarget.option, value);
   iconPickerTarget.button.textContent = value;
 });
@@ -568,8 +627,12 @@ function countActive() {
   return options.filter(o => o.active).length;
 }
 
+function wedgeAngle() {
+  return Math.PI * 2 / Math.max(countActive(), 1);
+}
+
 function saveOptions() {
-  localStorage.setItem('wheelOptions', JSON.stringify(options));
+  writeText('wheelOptions', JSON.stringify(options));
 }
 
 function updateOptionList() {
@@ -606,7 +669,9 @@ function updateOptionList() {
       saveOptions();
       drawRouletteWheel();
       if (currentMode === 'card') initCards();
-      if (currentMode === 'slot') initSlot();
+      // The reels show icons, so a name only matters there when there is no icon. Building
+      // them on every keystroke was slow with a long list and cancelled a spin in progress.
+      if (currentMode === 'slot' && !opt.icon) initSlot();
     });
     li.appendChild(textInput);
 
@@ -621,12 +686,15 @@ function updateOptionList() {
     toggle.title = 'Include this option in the draw';
     toggle.setAttribute('aria-label', `Include "${opt.text}" in the draw`);
     toggle.addEventListener('change', () => {
+      const hadFocus = document.activeElement === toggle;
       opt.active = toggle.checked;
       sortOptions();
-      arc = countActive() > 0 ? Math.PI * 2 / countActive() : Math.PI * 2;
+      arc = wedgeAngle();
       saveOptions();
       updateOptionList();
       drawRouletteWheel();
+      // The row was rebuilt, and may have moved; follow it.
+      if (hadFocus) focusInRow(options.indexOf(opt), 'input[type="checkbox"]');
     });
     li.appendChild(toggle);
 
@@ -637,11 +705,13 @@ function updateOptionList() {
     del.title = 'Remove this option';
     del.setAttribute('aria-label', `Remove "${opt.text}"`);
     del.addEventListener('click', () => {
+      const hadFocus = document.activeElement === del;
       options.splice(index, 1);
-      arc = countActive() > 0 ? Math.PI * 2 / countActive() : Math.PI * 2;
+      arc = wedgeAngle();
       saveOptions();
       updateOptionList();
       drawRouletteWheel();
+      if (hadFocus) focusInRow(Math.min(index, options.length - 1), '.close-x');
     });
     li.appendChild(del);
 
@@ -654,13 +724,30 @@ function updateOptionList() {
     initSlot();
   }
   updateIconList();
+  updateEmptyHint();
+}
+
+// Rebuilding the list throws away the control that was just used, which dropped keyboard
+// users back at the top of the page.
+function focusInRow(index, selector) {
+  const row = optionList.children[index];
+  const target = row ? row.querySelector(selector) : newItemInput;
+  target.focus({ preventScroll: true });
+}
+
+function updateEmptyHint() {
+  if (!emptyHint) return;
+  emptyHint.hidden = countActive() > 0;
+  emptyHint.textContent = options.length
+    ? 'Every option is switched off. Tick at least one to play.'
+    : 'Nothing to pick from yet. Add an option below.';
 }
 
 function updateIconList() {
   iconList.innerHTML = '';
   const used = [];
   options.forEach(o => {
-    if (!used.includes(o.icon)) used.push(o.icon);
+    if (o.icon && !used.includes(o.icon)) used.push(o.icon);
   });
   used.forEach(ic => {
     const span = document.createElement('span');
@@ -671,7 +758,7 @@ function updateIconList() {
 }
 
 function saveGroups() {
-  localStorage.setItem('wheelGroups', JSON.stringify(groups));
+  writeText('wheelGroups', JSON.stringify(groups));
 }
 
 function updateGroupList() {
@@ -737,16 +824,11 @@ function updateGroupList() {
 
 function applyOptions(newOptions) {
   options = JSON.parse(JSON.stringify(newOptions));
-  arc = countActive() > 0 ? Math.PI * 2 / countActive() : Math.PI * 2;
+  fillMissingIcons(options);
+  arc = wedgeAngle();
   saveOptions();
   updateOptionList();
   drawRouletteWheel();
-  if (currentMode === 'card') {
-    initCards();
-  }
-  if (currentMode === 'slot') {
-    initSlot();
-  }
 }
 
 function loadGroup(idx) {
@@ -770,6 +852,8 @@ function deleteGroup(idx) {
       groups.splice(target, 1);
       saveGroups();
       updateGroupList();
+      const next = groupListEl.children[Math.min(target, groups.length - 1)];
+      (next ? next.querySelector('.close-x') : saveButton).focus({ preventScroll: true });
     }
   });
 }
@@ -829,11 +913,13 @@ function encodeShare(name, opts) {
 }
 
 function fillMissingIcons(opts) {
+  // Only options that never had an icon. An empty one means somebody picked "None", which
+  // used to be undone by the next reload.
   const used = new Set(opts.map(o => o.icon).filter(Boolean));
-  const pool = shuffledIcons();
+  const pool = shuffle(ICONS.slice());
   let next = 0;
   opts.forEach(o => {
-    if (o.icon) return;
+    if (typeof o.icon === 'string') return;
     // Take the next icon nobody is using; once every one is taken, any will do.
     while (next < pool.length && used.has(pool[next])) next++;
     o.icon = next < pool.length ? pool[next] : pool[getRandomInt(0, pool.length)];
@@ -853,11 +939,10 @@ function decodeShare(code) {
     .filter(item => Array.isArray(item) && typeof item[0] === 'string' && item[0].trim())
     .map(item => ({
       text: String(item[0]).slice(0, 100),
-      icon: typeof item[1] === 'string' ? item[1].slice(0, 4) : '',
+      icon: typeof item[1] === 'string' ? clampIcon(item[1]) : '',
       active: item[2] !== 0
     }));
   if (!opts.length) return null;
-  fillMissingIcons(opts);
   return { name: typeof data.n === 'string' ? data.n.slice(0, 60) : '', options: opts };
 }
 
@@ -1001,7 +1086,7 @@ function handleSharedLink() {
 
   const previewEl = document.createElement('div');
   previewEl.className = 'share-preview';
-  previewEl.textContent = data.options.map(o => `${o.icon} ${o.text}`).join('、');
+  previewEl.textContent = data.options.map(o => `${o.icon} ${o.text}`.trim()).join('、');
   shareLoadInfo.appendChild(previewEl);
 
   openDialog(shareLoadModal, shareLoadCancel);
@@ -1020,7 +1105,7 @@ function renderCardFace(el, opt) {
   el.appendChild(textEl);
 }
 
-function showModal(option, index) {
+function showModal(option) {
   modalContent.textContent = '';
   const iconEl = document.createElement('span');
   iconEl.className = 'icon';
@@ -1032,19 +1117,25 @@ function showModal(option, index) {
   hintEl.className = 'modal-hint';
   hintEl.textContent = 'Tap anywhere to close';
   modalContent.appendChild(hintEl);
-  modalContent.style.background = getColor(index, countActive());
+  // Same colour as the option's wedge and row, including when some options are off.
+  modalContent.style.background = optionColor(option);
   openDialog(modalOverlay, modalOverlay);
   startFireworks();
   if (!muted) {
     popupSound.currentTime = 0;
-    popupSound.play();
+    // Rejected when the browser blocks sound; the result is on screen regardless.
+    popupSound.play().catch(() => {});
   }
 }
 
 function closeWinnerModal() {
   closeDialog(modalOverlay);
   if (currentMode === 'card') {
+    const fromCard = cardContainer.contains(document.activeElement);
     initCards();
+    if (fromCard && cardContainer.firstElementChild) {
+      cardContainer.firstElementChild.focus({ preventScroll: true });
+    }
   }
   // Slot mode does not reset on close, keeps the winner visible
 }
@@ -1074,11 +1165,14 @@ function fitWheelText(text, maxWidth, baseFont) {
   return { text: `${clipped}…`, font };
 }
 
+// Radius of the painted wheel as a share of the canvas; clicks use the same figure.
+const WHEEL_RADIUS = 0.45;
+
 function drawRouletteWheel() {
   const active = options.filter(o => o.active);
-  const size = Math.min(canvas.width, canvas.height);
+  const size = wheelSize;
   const center = size / 2;
-  const outsideRadius = size * 0.45;
+  const outsideRadius = size * WHEEL_RADIUS;
   const iconRadius = size * 0.35;
   const textRadius = size * 0.28;
   const insideRadius = size * 0.1;
@@ -1088,7 +1182,10 @@ function drawRouletteWheel() {
   const wheelSpan = 2 * Math.sqrt(Math.max(outsideRadius ** 2 - textRadius ** 2, 0));
   const textMaxWidth = Math.max(Math.min(wedgeSpan, wheelSpan) * 0.85, 24);
 
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(wheelRatio, 0, 0, wheelRatio, 0, 0);
+  ctx.clearRect(0, 0, size, size);
+  // Shadows ignore the transform above, so scale those by hand.
+  const blur = px => px * wheelRatio;
 
   // Theme-specific settings
   let strokeColor, strokeWidth, shadowColor, shadowBlur, fontMain, fontIcon, textColor;
@@ -1102,7 +1199,7 @@ function drawRouletteWheel() {
     fontIcon = '32px "Orbitron", sans-serif';
     textColor = '#e0e0e0';
     ctx.shadowColor = shadowColor;
-    ctx.shadowBlur = shadowBlur;
+    ctx.shadowBlur = blur(shadowBlur);
   } else if (currentTheme === 'casino') {
     strokeColor = '#d4af37';
     strokeWidth = 2;
@@ -1112,7 +1209,7 @@ function drawRouletteWheel() {
     fontIcon = '32px "Playfair Display", serif';
     textColor = '#fff';
     ctx.shadowColor = shadowColor;
-    ctx.shadowBlur = shadowBlur;
+    ctx.shadowBlur = blur(shadowBlur);
   } else { // Glass
     strokeColor = 'rgba(255, 255, 255, 0.8)';
     strokeWidth = 4;
@@ -1122,15 +1219,12 @@ function drawRouletteWheel() {
     fontIcon = '32px "Inter", sans-serif';
     textColor = '#2d3748';
     ctx.shadowColor = shadowColor;
-    ctx.shadowBlur = shadowBlur;
+    ctx.shadowBlur = blur(shadowBlur);
   }
 
   for (let i = 0; i < active.length; i++) {
     const angle = startAngle + i * arc;
-    const originalIndex = options.indexOf(active[i]);
-    const color = getColor(originalIndex, options.length);
-
-    ctx.fillStyle = color;
+    ctx.fillStyle = optionColor(active[i]);
 
     ctx.beginPath();
     ctx.arc(center, center, outsideRadius, angle, angle + arc, false);
@@ -1155,11 +1249,11 @@ function drawRouletteWheel() {
     // Text & Icon
     if (currentTheme === 'cyberpunk') {
       ctx.shadowColor = '#ff00ff';
-      ctx.shadowBlur = 5;
+      ctx.shadowBlur = blur(5);
       ctx.fillStyle = '#fff';
     } else if (currentTheme === 'casino') {
       ctx.shadowColor = 'rgba(0,0,0,0.8)';
-      ctx.shadowBlur = 4;
+      ctx.shadowBlur = blur(4);
       ctx.fillStyle = textColor;
     } else {
       ctx.shadowColor = 'transparent';
@@ -1174,7 +1268,7 @@ function drawRouletteWheel() {
     ctx.translate(center + Math.cos(angle + arc / 2) * iconRadius,
       center + Math.sin(angle + arc / 2) * iconRadius);
     ctx.rotate(angle + arc / 2 + Math.PI / 2);
-    ctx.fillText(active[i].icon, 0, 0);
+    ctx.fillText(active[i].icon || '', 0, 0);
     ctx.restore();
 
     ctx.save();
@@ -1204,11 +1298,11 @@ function drawRouletteWheel() {
   if (currentTheme === 'cyberpunk') {
     ctx.lineWidth = 5;
     ctx.shadowColor = '#00f3ff';
-    ctx.shadowBlur = 20;
+    ctx.shadowBlur = blur(20);
   } else if (currentTheme === 'casino') {
     ctx.lineWidth = 10;
     ctx.shadowColor = 'rgba(0,0,0,0.5)';
-    ctx.shadowBlur = 15;
+    ctx.shadowBlur = blur(15);
   } else {
     ctx.lineWidth = 10;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
@@ -1251,8 +1345,8 @@ function drawRouletteWheel() {
   ctx.restore();
 }
 
-function shadeColor(color, percent) {
-  return color; // Not needed for flat neon
+function optionColor(option) {
+  return getColor(Math.max(options.indexOf(option), 0), options.length);
 }
 
 function getColor(index, total) {
@@ -1272,6 +1366,7 @@ function getColor(index, total) {
 }
 
 let wheelSpinning = false;
+let wheelFrame = 0;
 
 function spin(e) {
   if (countActive() === 0) return;
@@ -1279,56 +1374,55 @@ function spin(e) {
   if (wheelSpinning) return;
   if (e) {
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const size = Math.min(canvas.width, canvas.height);
-    const center = size / 2;
-    const outsideRadius = size * 0.4;
-    const dx = x - center;
-    const dy = y - center;
-    if (dx * dx + dy * dy > outsideRadius * outsideRadius) return;
+    const dx = e.clientX - (rect.left + rect.width / 2);
+    const dy = e.clientY - (rect.top + rect.height / 2);
+    if (Math.hypot(dx, dy) > rect.width * WHEEL_RADIUS) return;
   }
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   wheelSpinning = true;
   startSpinSound();
-  spinAngleStart = getRandomFloat(10, 20);
-  spinTime = 0;
-  spinTimeTotal = getRandomFloat(4000, 7000);
-  rotateWheel();
+
+  // Draw where the wheel comes to rest first, evenly over the whole circle, then animate
+  // to it. It used to draw a speed and a duration instead and stop wherever that led; from
+  // the same start angle that favoured some wedges, so the first spin after opening the
+  // page came out 53/47 for two options and 36/33/31 for three.
+  const turn = Math.PI * 2;
+  const from = startAngle % turn;
+  const rest = cryptoRandom() * turn;
+  const calm = calmMotion.matches;
+  const travel = (calm ? 0 : getRandomInt(2, 4) * turn) + ((rest - from + turn) % turn);
+  const duration = calm ? 1000 : getRandomFloat(4000, 7000);
+  const startedAt = performance.now();
+
+  const step = () => {
+    const progress = Math.min((performance.now() - startedAt) / duration, 1);
+    startAngle = from + travel * (1 - (1 - progress) ** 3);
+    drawRouletteWheel();
+    playTickIfNeeded();
+    if (progress < 1) wheelFrame = requestAnimationFrame(step);
+    else finishSpin();
+  };
+  wheelFrame = requestAnimationFrame(step);
 }
 
-function rotateWheel() {
-  spinTime += 30;
-  if (spinTime >= spinTimeTotal) {
-    stopRotateWheel();
-    return;
-  }
-  const spinAngle = spinAngleStart - easeOut(spinTime, 0, spinAngleStart, spinTimeTotal);
-  startAngle += (spinAngle * Math.PI / 180);
-  drawRouletteWheel();
-  playTickIfNeeded();
-  spinTimeout = setTimeout(rotateWheel, 30);
-}
-
-function stopRotateWheel() {
-  clearTimeout(spinTimeout);
+function finishSpin() {
   wheelSpinning = false;
-  const active = options.filter(o => o.active);
-  if (active.length === 0) return;
-  // Arrow is now at top (Math.PI * 1.5 or 270 deg)
-  // But in canvas arc, 0 is right, PI/2 is down, PI is left, 3PI/2 is top.
-  const pointerAngle = Math.PI * 1.5;
-  const diff = (pointerAngle - (startAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-  const index = Math.floor(diff / arc) % active.length;
-  const result = active[index];
-  showModal(result, index);
   stopSpinSound();
+  const active = options.filter(o => o.active);
+  if (active.length) showModal(active[pointedIndex()]);
 }
 
-function easeOut(t, b, c, d) {
-  const ts = (t /= d) * t;
-  const tc = ts * t;
-  return b + c * (tc + -3 * ts + 3 * t);
+function cancelSpin() {
+  cancelAnimationFrame(wheelFrame);
+  wheelSpinning = false;
+}
+
+// Which active option the arrow is over. Canvas angles start at three o'clock and run
+// clockwise, which puts the arrow at 270 degrees.
+function pointedIndex() {
+  const turn = Math.PI * 2;
+  const offset = (Math.PI * 1.5 - (startAngle % turn) + turn) % turn;
+  return Math.floor(offset / arc) % countActive();
 }
 
 function startSpinSound() {
@@ -1353,39 +1447,16 @@ function playTick() {
 }
 
 function playTickIfNeeded() {
-  const activeCount = countActive();
-  if (activeCount === 0) return;
-  const pointerAngle = Math.PI * 1.5;
-  const diff = (pointerAngle - (startAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-  const index = Math.floor(diff / arc) % activeCount;
+  if (countActive() === 0) return;
+  const index = pointedIndex();
   if (index !== lastTickIndex) {
     playTick();
     lastTickIndex = index;
   }
 }
 
-function playFireworksSound() {
-  if (muted) return;
-  const duration = 2;
-  const numBursts = 5;
-  for (let i = 0; i < numBursts; i++) {
-    const t = i * 0.3;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(200 + getRandomFloat(0, 400), audioCtx.currentTime + t);
-    osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + t + duration / numBursts);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    gain.gain.setValueAtTime(0.001, audioCtx.currentTime + t);
-    gain.gain.exponentialRampToValueAtTime(0.4, audioCtx.currentTime + t + 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + t + duration / numBursts);
-    osc.start(audioCtx.currentTime + t);
-    osc.stop(audioCtx.currentTime + t + duration / numBursts);
-  }
-}
-
 function startFireworks() {
+  if (calmMotion.matches) return;
   const canvas = document.createElement('canvas');
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
@@ -1440,12 +1511,15 @@ function startFireworks() {
 }
 
 let drawPhase = 'front';
+// Bumped whenever the cards are dealt again or left behind. Flip and shuffle timers from an
+// earlier deal used to run on, which could mark face-up, unshuffled cards as ready to pick.
+let cardDeal = 0;
 
 function initCards() {
+  cardDeal++;
   cardContainer.innerHTML = '';
   const active = options.filter(o => o.active);
-  const shuffled = active.slice().sort(() => getRandomFloat(-0.5, 0.5));
-  shuffled.forEach((opt) => {
+  shuffle(active).forEach((opt) => {
     const card = document.createElement('div');
     card.className = 'card';
     const inner = document.createElement('div');
@@ -1453,8 +1527,7 @@ function initCards() {
     const front = document.createElement('div');
     front.className = 'card-face front';
     renderCardFace(front, opt);
-    const index = options.indexOf(opt);
-    front.style.setProperty('--bg', getColor(index, options.length));
+    front.style.setProperty('--bg', optionColor(opt));
     const back = document.createElement('div');
     back.className = 'card-face back';
     back.textContent = '💖';
@@ -1477,19 +1550,23 @@ function initCards() {
 }
 
 function flipAllToBack() {
+  const deal = cardDeal;
   const cards = cardContainer.querySelectorAll('.card');
   cards.forEach((c, i) => {
-    setTimeout(() => { c.classList.add('flipped'); playFlipSound(); }, i * 150);
+    setTimeout(() => { if (deal !== cardDeal) return; c.classList.add('flipped'); playFlipSound(); }, i * 150);
   });
   drawPhase = 'animating';
   const totalTime = cards.length * 150 + 600;
-  setTimeout(() => shuffleCards(() => { drawPhase = 'back'; }), totalTime);
+  setTimeout(() => {
+    if (deal === cardDeal) shuffleCards(() => { drawPhase = 'back'; });
+  }, totalTime);
 }
 
 function shuffleCards(done) {
+  const deal = cardDeal;
   const cards = Array.from(cardContainer.querySelectorAll('.card'));
   const rects = cards.map(c => c.getBoundingClientRect());
-  const order = rects.map((_, i) => i).sort(() => getRandomFloat(-0.5, 0.5));
+  const order = shuffle(rects.map((_, i) => i));
   cards.forEach((card, i) => {
     const dx = rects[order[i]].left - rects[i].left;
     const dy = rects[order[i]].top - rects[i].top;
@@ -1497,7 +1574,11 @@ function shuffleCards(done) {
     card.style.transform = `translate(${dx}px, ${dy}px)`;
   });
   setTimeout(() => {
+    if (deal !== cardDeal) return;
+    const focused = document.activeElement;
     order.forEach(idx => cardContainer.appendChild(cards[idx]));
+    // Moving an element drops its focus.
+    if (cards.includes(focused)) focused.focus({ preventScroll: true });
     cards.forEach(card => {
       card.style.transition = '';
       card.style.transform = '';
@@ -1512,11 +1593,10 @@ function revealCard(card) {
   const result = active[getRandomInt(0, active.length)];
   const front = card.querySelector('.front');
   renderCardFace(front, result);
-  const index = options.indexOf(result);
-  front.style.setProperty('--bg', getColor(index, options.length));
+  front.style.setProperty('--bg', optionColor(result));
   card.classList.remove('flipped');
   playFlipSound();
-  showModal(result, index);
+  showModal(result);
 }
 
 function handleCardClick(e) {
@@ -1559,18 +1639,21 @@ function reelTransform(itemIndex) {
 let slotSpinning = false;
 let slotSpinId = 0;
 
-function initSlot() {
-  const active = options.filter(o => o.active);
-  if (active.length === 0) return;
-
-  // Rebuilding the reels invalidates any spin in flight.
+// Rebuilding the reels, or leaving them, invalidates any spin in flight.
+function cancelSlot() {
   slotSpinId++;
   slotSpinning = false;
   setLeverBusy(false);
+}
+
+function initSlot() {
+  const active = options.filter(o => o.active);
+  cancelSlot(); // the reels are about to be rebuilt
 
   REEL_IDS.forEach((id, reelIdx) => {
     const reel = document.getElementById(id);
     reel.innerHTML = '';
+    if (!active.length) return;
     const strip = document.createElement('div');
     strip.className = 'reel-strip';
 
@@ -1582,9 +1665,8 @@ function initSlot() {
         // Create content container for styling
         const content = document.createElement('div');
         content.className = 'reel-item-content';
-        content.textContent = opt.icon;
-        const originalIndex = options.indexOf(opt);
-        content.style.background = getColor(originalIndex, options.length);
+        content.textContent = opt.icon || Array.from(opt.text.trim())[0] || '';
+        content.style.background = optionColor(opt);
 
         item.appendChild(content);
         strip.appendChild(item);
@@ -1621,7 +1703,7 @@ function setLeverBusy(busy) {
 function spinSlot() {
   const active = options.filter(o => o.active);
   // Re-pulling the lever mid-spin used to queue a second winner popup.
-  if (active.length === 0 || slotSpinning) return;
+  if (active.length === 0 || slotSpinning || currentMode !== 'slot') return;
 
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   slotSpinning = true;
@@ -1633,6 +1715,7 @@ function spinSlot() {
   // One winner, three reels that all have to show it.
   const winnerIndex = getRandomInt(0, active.length);
   const winner = active[winnerIndex];
+  const pace = calmMotion.matches ? 0.2 : 1;
 
   REEL_IDS.forEach((id, reelIdx) => {
     const reel = document.getElementById(id);
@@ -1647,7 +1730,7 @@ function spinSlot() {
     void strip.offsetWidth; // force reflow so the jump back is not animated
 
     const target = (REEL_TARGET_REPEAT[reelIdx] * active.length) + winnerIndex;
-    const duration = REEL_DURATION[reelIdx];
+    const duration = REEL_DURATION[reelIdx] * pace;
     // Stop a fraction of a symbol past the winner, then snap back: that little
     // bounce is what makes a mechanical reel feel like it has weight.
     strip.style.transition = `transform ${duration}s cubic-bezier(0.12, 0.72, 0.16, 1)`;
@@ -1662,14 +1745,14 @@ function spinSlot() {
   });
 
   // Announce the winner once the slowest reel has settled.
-  const total = (Math.max(...REEL_DURATION) * 1000) + REEL_SETTLE_MS + 120;
+  const total = (Math.max(...REEL_DURATION) * pace * 1000) + REEL_SETTLE_MS + 120;
   setTimeout(() => {
     if (spinId !== slotSpinId) return; // options changed mid-spin
     slotSpinning = false;
     setLeverBusy(false);
     stopSpinSound();
     playWinSound();
-    showModal(winner, winnerIndex);
+    showModal(winner);
   }, total);
 }
 
@@ -1699,52 +1782,33 @@ if (slotLever) {
 }
 
 // Menu Navigation
-menuWheel.addEventListener('click', () => {
-  currentMode = 'wheel';
-  localStorage.setItem('wheelMode', 'wheel');
-  title.textContent = 'Lucky Wheel';
-  wheelContainer.style.display = 'block';
-  controlsContainer.style.display = 'flex';
-  cardContainer.style.display = 'none';
-  slotContainer.style.display = 'none';
-  addForm.style.display = '';
-  resetButton.style.display = '';
-  optionList.style.display = '';
-  // The container has only just become measurable, and the window may have been resized
-  // while another mode was showing.
-  resizeCanvas();
-  menu.classList.remove('open');
-});
+const MODE_TITLES = { wheel: 'Lucky Wheel', card: 'Lucky Draw', slot: 'Lucky Slot' };
 
-menuCard.addEventListener('click', () => {
-  currentMode = 'card';
-  localStorage.setItem('wheelMode', 'card');
-  title.textContent = 'Lucky Draw';
-  wheelContainer.style.display = 'none';
-  controlsContainer.style.display = 'flex';
-  cardContainer.style.display = 'grid';
-  slotContainer.style.display = 'none';
-  addForm.style.display = '';
-  resetButton.style.display = '';
-  optionList.style.display = '';
-  initCards();
+function setMode(mode) {
+  if (mode !== currentMode) {
+    // Whatever was mid-draw belongs to the mode being left; its result used to pop up
+    // over the next one.
+    cancelSpin();
+    cancelSlot();
+    cardDeal++;
+  }
+  currentMode = mode;
+  writeText('wheelMode', mode);
+  title.textContent = MODE_TITLES[mode];
+  wheelContainer.style.display = mode === 'wheel' ? 'block' : 'none';
+  cardContainer.style.display = mode === 'card' ? 'grid' : 'none';
+  slotContainer.style.display = mode === 'slot' ? 'flex' : 'none';
+  // The wheel has only just become measurable, and the window may have been resized while
+  // another mode was showing.
+  if (mode === 'wheel') resizeCanvas();
+  if (mode === 'card') initCards();
+  if (mode === 'slot') initSlot();
   menu.classList.remove('open');
-});
+}
 
-menuSlot.addEventListener('click', () => {
-  currentMode = 'slot';
-  localStorage.setItem('wheelMode', 'slot');
-  title.textContent = 'Lucky Slot';
-  wheelContainer.style.display = 'none';
-  controlsContainer.style.display = 'flex';
-  cardContainer.style.display = 'none';
-  slotContainer.style.display = 'flex';
-  addForm.style.display = '';
-  resetButton.style.display = '';
-  optionList.style.display = '';
-  initSlot();
-  menu.classList.remove('open');
-});
+menuWheel.addEventListener('click', () => setMode('wheel'));
+menuCard.addEventListener('click', () => setMode('card'));
+menuSlot.addEventListener('click', () => setMode('slot'));
 
 newItemInput.addEventListener('input', () => clearFieldError(newItemInput, addError));
 
@@ -1757,7 +1821,7 @@ addForm.addEventListener('submit', function (e) {
   }
   clearFieldError(newItemInput, addError);
   options.push({ text: value, active: true, icon: getUniqueIcon() });
-  arc = Math.PI * 2 / countActive();
+  arc = wedgeAngle();
   saveOptions();
   updateOptionList();
   drawRouletteWheel();
@@ -1765,16 +1829,9 @@ addForm.addEventListener('submit', function (e) {
 });
 
 function resetOptions() {
-  options = ['Option 1', 'Option 2', 'Option 3'].map(t => ({ text: t, active: true }));
-  shuffleOptions();
-  assignUniqueIcons(options);
-  arc = Math.PI * 2 / countActive();
-  saveOptions();
-  updateOptionList();
-  drawRouletteWheel();
-  if (cardContainer.style.display !== 'none') {
-    initCards();
-  }
+  const defaults = shuffle(normalizeOptions(DEFAULT_OPTIONS));
+  assignUniqueIcons(defaults);
+  applyOptions(defaults);
 }
 
 // One stray click used to wipe the whole list with no undo.
@@ -1791,7 +1848,7 @@ resetButton.addEventListener('click', function () {
 muteButton.addEventListener('click', function () {
   muted = !muted;
   muteButton.textContent = muted ? '🔇' : '🔊';
-  localStorage.setItem('wheelMuted', muted);
+  writeText('wheelMuted', muted);
 });
 
 menuToggle.addEventListener('click', function () {
@@ -1815,14 +1872,6 @@ groupNameModal.addEventListener('click', function (e) {
 
 function commitGroupSave(name) {
   upsertGroup(name, options);
-  // options = []; // Don't clear options after save
-  arc = countActive() > 0 ? Math.PI * 2 / countActive() : Math.PI * 2;
-  saveOptions();
-  updateOptionList();
-  drawRouletteWheel();
-  if (cardContainer.style.display !== 'none') {
-    initCards();
-  }
   openSaveConfirm();
 }
 
@@ -1889,7 +1938,7 @@ shareLoadOk.addEventListener('click', function () {
     // Don't clobber a group of the recipient's that happens to share the name.
     const existing = findGroupIndex(shared.name);
     const sameContent = existing >= 0 &&
-      JSON.stringify(groups[existing].options) === JSON.stringify(shared.options);
+      encodeShare('', groups[existing].options) === encodeShare('', shared.options);
     if (!sameContent) {
       upsertGroup(uniqueGroupName(shared.name), shared.options);
     }
@@ -1920,16 +1969,7 @@ muteButton.textContent = muted ? '🔇' : '🔊';
 saveOptions(); // persist any icons filled in above so the list matches storage
 updateOptionList();
 updateGroupList();
-resizeCanvas();
-
-// Restore mode
-if (currentMode === 'card') {
-  menuCard.click();
-} else if (currentMode === 'slot') {
-  menuSlot.click();
-} else {
-  menuWheel.click();
-}
+setMode(currentMode);
 
 handleSharedLink();
 // Pasting a share link into an already-open tab only changes the hash, so no reload happens.
