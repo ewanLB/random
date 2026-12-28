@@ -49,6 +49,50 @@
   /* How far out to the right the handle swings while it is pulled. A variable because
      the narrowest phones cannot spare the room for the full swing. */
   --lever-lean: 44deg;
+  --tab-bg: #fff;
+  --tab-color: #2d3748;
+}
+
+/* Cute: cream paper, candy colours, and everything outlined in the same soft brown. */
+[data-theme="cute"] {
+  --font-main: 'Fredoka', 'Huninn', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --font-title: var(--font-main);
+  --bg-style: radial-gradient(#ffe0d0 2.5px, transparent 3px) 0 0 / 28px 28px #fff6ea;
+  --text-color: #5a3d4d;
+  --panel-bg: #fffdf9;
+  --panel-border: 2.5px solid #5a3d4d;
+  --panel-radius: 22px;
+  --panel-shadow: 0 6px 0 rgba(90, 61, 77, 0.18);
+  --btn-bg: #fff;
+  --btn-color: #5a3d4d;
+  --btn-border: 2.5px solid #5a3d4d;
+  --btn-radius: 18px;
+  --input-bg: #fff;
+  --input-border: 2.5px solid #5a3d4d;
+  --highlight-color: #d6336c;
+  --arrow-color: #ff7a9c;
+  --arrow-top: -18px;
+  --modal-bg: #fffdf9;
+  --modal-border: 3px solid #5a3d4d;
+  --card-back-bg: radial-gradient(#ffb3c6 5px, transparent 5.5px) 0 0 / 26px 26px #ff9db8;
+  --card-border: 3px solid #5a3d4d;
+  --card-glow: 0 5px 0 rgba(90, 61, 77, 0.25);
+  --row-bg: #ffeef2;
+  --row-hover-shadow: 0 5px 0 rgba(90, 61, 77, 0.25);
+  --danger-bg: #ff8fa3;
+  --danger-color: #4a1f2e;
+  --danger-border: 2.5px solid #5a3d4d;
+  --danger-hover-bg: #ff7a92;
+  --danger-hover-color: #4a1f2e;
+  --danger-glow: 0 6px 0 #5a3d4d;
+  --danger-accent: #c2255c;
+  --danger-soft: rgba(214, 51, 108, 0.16);
+  --success-bg: #9be3a8;
+  --success-color: #5a3d4d;
+  --success-border: 2.5px solid #5a3d4d;
+  --success-glow: 0 4px 0 #5a3d4d;
+  --tab-bg: #ff9db8;
+  --tab-color: #5a3d4d;
 }
 
 /* Casino Theme Overrides */
@@ -89,6 +133,8 @@
   --success-color: #ffe9b0;
   --success-border: 1px solid #d4af37;
   --success-glow: 0 6px 16px rgba(212, 175, 55, 0.4);
+  --tab-bg: #d4af37;
+  --tab-color: #222;
 }
 
 /* Cyberpunk Theme Overrides */
@@ -135,6 +181,8 @@
   --success-color: #39ff14;
   --success-border: 1px solid #39ff14;
   --success-glow: 0 0 20px #39ff14;
+  --tab-bg: #00f3ff;
+  --tab-color: #05050f;
 }
 
 body {
@@ -158,18 +206,16 @@ body {
 #title {
   font-family: var(--font-title);
   font-weight: 700;
-  /* Was a flat 3.5em, which slid underneath the fixed theme picker and mode
-     menu on any window between roughly 600px and 900px wide. */
-  font-size: clamp(1.5rem, 4.5vw, 3.5em);
-  padding: 0 min(26vw, 240px);
-  margin: 10px 0 30px;
+  font-size: clamp(2.2rem, 4.5vw, 3.5em);
+  margin: 10px 0 16px;
   transition: all 0.5s ease;
 }
 
 /* Theme Specific Title Styles */
 [data-theme="glass"] #title {
-  color: #fff;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  /* White on this pale blue was 1.3:1 at its worst; large text needs 3:1. */
+  color: #1e3a5f;
+  text-shadow: 0 2px 10px rgba(255, 255, 255, 0.4);
 }
 
 [data-theme="casino"] #title {
@@ -192,7 +238,7 @@ body {
   position: relative;
   width: 500px;
   height: 500px;
-  margin: 20px auto;
+  margin: 30px auto 20px;
   transition: filter 0.5s ease;
 }
 
@@ -242,13 +288,27 @@ body {
   border-top: 50px solid var(--arrow-color);
 }
 
+/* The one obvious thing to press. */
+#startButton {
+  display: flex;
+  min-width: 200px;
+  margin: 24px auto 0;
+  padding: 14px 36px;
+  font-size: 1.2em;
+}
+
+#startButton[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
 #controlsContainer {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 15px;
   flex-wrap: wrap;
-  margin-top: 40px;
+  margin-top: 28px;
 }
 
 .empty-hint {
@@ -302,7 +362,7 @@ body {
   flex-wrap: wrap;
   justify-content: center;
   max-width: 100%;
-  padding: 8px 16px;
+  padding: 6px 12px;
   border-radius: var(--panel-radius);
   background: var(--panel-bg);
   border: var(--panel-border);
@@ -367,8 +427,8 @@ body {
    Load; this is a quiet ✕ that only turns destructive under the cursor. */
 .close-x {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -380,7 +440,7 @@ body {
   /* Quiet, but not so faint it reads as decoration. */
   opacity: 0.6;
   font-family: var(--font-main);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
   cursor: pointer;
   transition: opacity 0.15s, background 0.15s, color 0.15s, transform 0.15s;
@@ -408,7 +468,7 @@ body {
 }
 
 #optionList .close-x {
-  margin-left: 8px;
+  margin-left: 2px;
 }
 
 /* Components */
@@ -540,6 +600,7 @@ body {
 
 /* Destructive confirmations should look destructive, but in the theme's own palette:
    a flat web red sat wrong on casino gold and cyberpunk neon. */
+[data-theme="cute"] .ant-btn-danger,
 [data-theme="glass"] .ant-btn-danger,
 [data-theme="casino"] .ant-btn-danger,
 [data-theme="cyberpunk"] .ant-btn-danger {
@@ -548,6 +609,7 @@ body {
   border: var(--danger-border);
 }
 
+[data-theme="cute"] .ant-btn-danger:hover,
 [data-theme="glass"] .ant-btn-danger:hover,
 [data-theme="casino"] .ant-btn-danger:hover,
 [data-theme="cyberpunk"] .ant-btn-danger:hover {
@@ -558,6 +620,7 @@ body {
 
 /* Press feedback. Needs the theme prefix to outrank the :hover rules above,
    otherwise the hover transform sticks while the button is held down. */
+[data-theme="cute"] .ant-btn:active,
 [data-theme="glass"] .ant-btn:active,
 [data-theme="casino"] .ant-btn:active,
 [data-theme="cyberpunk"] .ant-btn:active {
@@ -570,6 +633,8 @@ body {
 .ant-btn:focus-visible,
 .ant-input:focus-visible,
 #themeSelect:focus-visible,
+#menu button:focus-visible,
+#groupToggle:focus-visible,
 #optionList li .icon-btn:focus-visible,
 #optionList input[type="checkbox"]:focus-visible {
   outline: 3px solid var(--highlight-color);
@@ -584,9 +649,11 @@ body {
 }
 
 /* Copy confirmation. Placed after the hover rules so it wins while hovered. */
+[data-theme="cute"] .ant-btn.is-copied,
 [data-theme="glass"] .ant-btn.is-copied,
 [data-theme="casino"] .ant-btn.is-copied,
 [data-theme="cyberpunk"] .ant-btn.is-copied,
+[data-theme="cute"] .ant-btn.is-copied:hover,
 [data-theme="glass"] .ant-btn.is-copied:hover,
 [data-theme="casino"] .ant-btn.is-copied:hover,
 [data-theme="cyberpunk"] .ant-btn.is-copied:hover {
@@ -959,6 +1026,14 @@ body {
   color: #000;
 }
 
+/* The face turned away is hidden outright once it is past edge-on. backface-visibility
+   alone left WebKit showing the backs of cards that had not been turned over. */
+.card:not(.flipped) .back,
+.card.flipped .front {
+  visibility: hidden;
+  transition: visibility 0s 0.2s;
+}
+
 /* Slot Machine */
 #slotContainer {
   display: flex;
@@ -1300,12 +1375,17 @@ body {
   box-shadow: 0 0 15px #00f3ff;
 }
 
-/* Theme Switcher */
-#themeSwitcher {
-  position: fixed;
-  top: 20px;
-  left: 20px;
-  z-index: 1001;
+/* Theme on the left, sound on the right. In the page rather than pinned to the window:
+   on a phone the pinned sound button covered the wheel and Reset, and in Safari an option
+   row could cover the button itself so it could not be pressed at all. */
+#topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#muteButton {
+  padding: 8px 14px;
 }
 
 #themeSelect {
@@ -1381,43 +1461,45 @@ body {
   }
 }
 
-/* Misc */
+/* Ways to pick */
 #menu {
-  position: fixed;
-  right: 20px;
-  top: 20px;
-  z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  display: inline-flex;
+  gap: 4px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 4px;
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: calc(var(--btn-radius) + 4px);
 }
 
-#menuItems {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
+#menu button {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: var(--btn-radius);
+  background: transparent;
+  color: var(--text-color);
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
 }
 
-/* Desktop: Show menu items, hide toggle */
-#menuToggle {
-  display: none;
+#menu button:hover {
+  background: var(--row-bg);
 }
 
-#menuItems {
-  display: flex;
-}
-
-#muteButton {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
+#menu button[aria-pressed="true"] {
+  background: var(--tab-bg);
+  color: var(--tab-color);
 }
 
 #groupPanel {
   position: fixed;
   left: 20px;
-  top: 60px;
+  top: 66px;
   max-height: 70vh;
   overflow-y: auto;
   width: 320px;
@@ -1447,6 +1529,23 @@ body {
   letter-spacing: 0.04em;
 }
 
+/* A plain heading on wide screens. The narrow layout below turns it into a fold. */
+#groupToggle {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  pointer-events: none;
+}
+
+#groupCount {
+  font-weight: 400;
+}
+
 .group-name {
   /* Two full-width lines before it gives up; the whole name is in the title tooltip
      either way. It used to be one nowrap line sharing 320px with three buttons, so
@@ -1461,7 +1560,7 @@ body {
   font-weight: 600;
   line-height: 1.35;
   /* Room for the ✕ pinned in the corner. */
-  padding-right: 24px;
+  padding-right: 30px;
 }
 
 /* How many options are in there: the row was a name and two buttons with an awkward
@@ -1537,21 +1636,15 @@ body {
 /* Top-right like a window's close button, out of the way of Load and 🔗. */
 #groupList .close-x {
   position: absolute;
-  top: 5px;
-  right: 6px;
-}
-
-#iconList {
-  margin-top: 20px;
-  font-size: 2em;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
+  top: 2px;
+  right: 4px;
 }
 
 #optionList li input[type="checkbox"] {
-  margin-left: 6px;
+  width: 20px;
+  height: 20px;
+  margin: 6px;
+  cursor: pointer;
   accent-color: var(--highlight-color);
 }
 
@@ -1702,65 +1795,118 @@ body {
   font-size: 0.85em;
 }
 
-/* From 1280px up the saved-group panel is pinned to the top-left corner and the mode
-   menu to the top-right, and the centred content column (800px option list, 660px card
-   grid) only clears them on its own past ~1560px. In between, reserve both corners as
-   gutters so content sits between the panels instead of sliding under them. */
-@media (min-width: 1280px) and (max-width: 1559px) {
-  body {
-    padding-left: 392px;
-    padding-right: 200px;
+/* From 1280px up the saved-group panel is pinned to the left edge, and the centred content
+   (an 800px option list) only clears it on its own past ~1560px. In between, keep a gutter
+   for it, but only while there is a panel to make room for. */
+@media (min-width: 1280px) {
+  #topBar {
+    position: absolute;
+    top: 16px;
+    left: 20px;
+    right: 20px;
   }
 }
 
-/* The fixed 320px group panel only clears the centred 500px content column when the
-   window is at least ~1280px wide; below that it floated over the wheel, and the
-   panels pinned to the top corners also started eating the heading. Switch to a
-   stacked layout: hamburger menu, group panel in the flow, page below the corners. */
+@media (min-width: 1280px) and (max-width: 1559px) {
+  body.has-groups {
+    padding-left: 392px;
+    padding-right: 40px;
+  }
+}
+
+/* Below that the panel moves into the page, above the wheel. It folds down to its heading
+   so the wheel stays on the first screen. */
 @media (max-width: 1279px) {
-  body {
-    padding-top: 96px;
-  }
-
-  #title {
-    padding: 0;
-    margin-top: 0;
-  }
-
-  /* Show the mode toggle and collapse the items into it. */
-  #menuToggle {
-    display: block;
-  }
-
-  #menuItems {
-    display: none;
-    position: absolute;
-    right: 0;
-    top: 40px;
-    z-index: 1000;
-  }
-
-  #menu.open #menuItems {
-    display: flex;
+  #topBar {
+    margin-bottom: 12px;
   }
 
   #groupPanel {
-    /* This used to be display:none, but updateGroupList() sets an inline
-       display:block that always won, so the fixed 320px panel floated over the
-       wheel. Let it flow in the page instead — hiding it outright would also make
-       the per-group share button unreachable on the phones where sharing matters. */
     position: static;
     width: auto;
     /* Line the panel up with the content column instead of stretching it edge to edge. */
     max-width: 520px;
+    max-height: none;
+    margin: 0 auto 12px;
+    padding: 0 15px;
+  }
+
+  #groupPanel .panel-title {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 1;
+  }
+
+  #groupToggle {
+    padding: 12px 0;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  #groupToggle::after {
+    content: '▾';
+    float: right;
+    transition: transform 0.2s;
+  }
+
+  #groupPanel.open #groupToggle::after {
+    transform: rotate(180deg);
+  }
+
+  #groupList {
+    display: none;
     max-height: 40vh;
-    margin: 0 auto 16px;
+    margin-bottom: 15px;
+    overflow-y: auto;
+  }
+
+  #groupPanel.open #groupList {
+    display: block;
   }
 }
 
 @media (max-width: 600px) {
+  body {
+    padding-top: 12px;
+  }
+
   #title {
-    font-size: 2.5em;
+    font-size: 2em;
+    margin: 6px 0 12px;
+  }
+
+  #menu {
+    display: flex;
+  }
+
+  #menu button {
+    flex: 1;
+    padding: 10px 4px;
+  }
+
+  /* One option per line, using the full width for its name. */
+  #optionList li {
+    width: 100%;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+  }
+
+  #optionList li input[type="text"] {
+    flex: 1;
+  }
+
+  #startButton {
+    margin-top: 12px;
+  }
+
+  [data-mode="wheel"] #startButton {
+    margin-top: 0;
+  }
+
+  /* iOS zooms the page when a control with smaller text is focused. */
+  #themeSelect {
+    font-size: 1rem;
   }
 
   #wheelContainer {
@@ -1769,6 +1915,8 @@ body {
     width: min(90vw, 100%);
     height: auto;
     aspect-ratio: 1 / 1;
+    /* The canvas already leaves a margin of its own around the wheel. */
+    margin: 12px auto 0;
   }
 
   #wheel {
@@ -1779,7 +1927,11 @@ body {
   #arrow {
     width: 40px;
     height: 50px;
-    top: -20px;
+    top: -11px;
+  }
+
+  #arrow::after {
+    border-width: 36px 18px 0;
   }
 
   #cardContainer {
@@ -1851,7 +2003,6 @@ body {
 
 /* Very narrow phones (and split-screen windows) need the 20px body padding back. */
 @media (max-width: 380px) {
-  /* Left/right only: the top padding set above still has to clear the fixed panels. */
   body {
     padding-left: 10px;
     padding-right: 10px;
@@ -1863,10 +2014,6 @@ body {
   :root {
     --reel-w: 18vw;
     --lever-lean: 30deg;
-  }
-
-  #title {
-    font-size: 1.8em;
   }
 
   #controlsContainer {
@@ -1912,4 +2059,165 @@ body {
   max-height: 30vh;
   overflow-y: auto;
   word-break: break-word;
+}
+
+/* ---------- Cute theme ---------- */
+
+/* body's background-size is cover, for the other themes' gradients. */
+body[data-theme="cute"] {
+  background-size: 28px 28px;
+}
+
+[data-theme="cute"] #title {
+  color: var(--text-color);
+  text-shadow: 3px 3px 0 #ffc2d1;
+}
+
+/* Buttons sit on a solid edge and sink into it when pressed. */
+[data-theme="cute"] .ant-btn {
+  box-shadow: 0 4px 0 #5a3d4d;
+  transition: transform 0.12s, box-shadow 0.12s, background 0.2s;
+}
+
+[data-theme="cute"] .ant-btn-primary {
+  background: #ff9db8;
+}
+
+[data-theme="cute"] .ant-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #5a3d4d;
+}
+
+[data-theme="cute"] .ant-btn:active,
+[data-theme="cute"] #startButton[aria-disabled="true"] {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #5a3d4d;
+  filter: none;
+}
+
+[data-theme="cute"] .ant-btn:disabled {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Rows and cards are outlined, so blur and translucency have nothing to do here. */
+[data-theme="cute"] .ant-card,
+[data-theme="cute"] #themeSelect {
+  backdrop-filter: none;
+}
+
+[data-theme="cute"] #groupList li {
+  border-radius: 14px;
+}
+
+/* This ink is lighter than the other themes' text, so faded notes need more of it. */
+[data-theme="cute"] .group-meta,
+[data-theme="cute"] .share-hint,
+[data-theme="cute"] .close-x,
+[data-theme="cute"] .icon-picker-group-name,
+[data-theme="cute"] #modalOverlay .modal .modal-hint {
+  opacity: 1;
+}
+
+[data-theme="cute"] #optionList li .icon-btn {
+  border-width: 2px;
+  border-radius: 10px;
+}
+
+[data-theme="cute"] #optionList li input[type="text"] {
+  border: 0;
+  border-bottom: 2px dashed rgba(90, 61, 77, 0.35);
+  border-radius: 0;
+}
+
+/* A map pin instead of a plain triangle. */
+[data-theme="cute"] #arrow::after {
+  top: 2px;
+  width: 26px;
+  height: 26px;
+  border: 3px solid #5a3d4d;
+  border-radius: 50% 50% 50% 0;
+  background: radial-gradient(circle, #fff 5px, var(--arrow-color) 5.5px);
+  transform: translateX(-50%) rotate(-45deg);
+}
+
+[data-theme="cute"] .ant-modal-mask,
+[data-theme="cute"] #modalOverlay {
+  background: rgba(90, 61, 77, 0.6);
+}
+
+[data-theme="cute"] .ant-modal-content {
+  box-shadow: 0 8px 0 rgba(60, 38, 50, 0.6);
+}
+
+[data-theme="cute"] #modalOverlay .modal {
+  border: 4px solid #5a3d4d;
+  color: #5a3d4d;
+  box-shadow: 0 10px 0 rgba(60, 38, 50, 0.6);
+  font-weight: 700;
+}
+
+[data-theme="cute"] #modalOverlay .modal .icon {
+  animation: cute-bounce 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes cute-bounce {
+  from { transform: translateY(0) rotate(-6deg); }
+  to { transform: translateY(-10px) rotate(6deg); }
+}
+
+[data-theme="cute"] .card-face {
+  border-radius: 18px;
+}
+
+[data-theme="cute"] .card-face.front {
+  color: #5a3d4d;
+}
+
+[data-theme="cute"] .card-face.front::after,
+[data-theme="cute"] .card-face.back {
+  font-family: var(--font-main);
+}
+
+[data-theme="cute"] #slotMachine {
+  background: #ff9db8;
+  border: 3px solid #5a3d4d;
+  border-radius: 24px;
+  backdrop-filter: none;
+  box-shadow: 0 8px 0 #5a3d4d;
+}
+
+[data-theme="cute"] .reel {
+  background: #fffdf9;
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px #5a3d4d;
+}
+
+[data-theme="cute"] .reel-item-content {
+  box-shadow: none;
+  color: #5a3d4d;
+  text-shadow: none;
+}
+
+[data-theme="cute"] .lever-base {
+  background: #cbbcf6;
+  border: 3px solid #5a3d4d;
+  border-radius: 12px;
+  box-shadow: 0 5px 0 #5a3d4d;
+}
+
+[data-theme="cute"] .lever-stick {
+  background: #fff;
+  box-shadow: 0 0 0 2.5px #5a3d4d;
+}
+
+[data-theme="cute"] .lever-ball {
+  background: radial-gradient(circle at 32% 30%, #fff 12%, #ff7a9c 14%);
+  box-shadow: 0 0 0 3px #5a3d4d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="cute"] #modalOverlay .modal .icon {
+    animation: none;
+  }
 }

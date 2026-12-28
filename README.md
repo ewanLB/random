@@ -6,7 +6,10 @@ and spin a wheel to randomly choose one.
 
 ## Features
 
-- Stylish wheel with animated pointer
+- Three ways to pick, on tabs under the title: a wheel, a card draw and a slot machine,
+  each with one obvious button to start it
+- Four themes: Cute, Glassmorphism, Casino Royale and Cyberpunk. First-time visitors get
+  Cute; anyone who already has data saved keeps the theme they had
 - Sound effects for spinning and celebrating
 - Options can be toggled on/off without deletion
 - Each option gets its own emoji, changeable through a searchable picker
@@ -19,6 +22,8 @@ and spin a wheel to randomly choose one.
 - One-click sharing: copy a link that carries your options to anyone else
 - Destructive actions (reset, delete a group, overwrite a saved name) ask first
 - Keyboard and screen-reader friendly: every mode can be played without a mouse
+- On small screens the saved groups fold away, so the wheel fits the first screen
+- Honours the system's reduced-motion setting
 - Uses `window.crypto.getRandomValues` for stronger randomness
 
 Open `index.html` in a browser or deploy it via GitHub Pages to use it.
@@ -52,3 +57,29 @@ To change the pool itself, edit `ICON_GROUP_SOURCE` in `wheel.js`. Each entry is
 `"emoji keyword keyword…"`, where the keywords are what the search box matches.
 Stick to single code point emoji: icons travel inside share links, which cap each
 one at four UTF-16 units.
+
+## Development
+
+The site has no build step: what is in the repository is what GitHub Pages serves.
+
+| File | What it holds |
+| --- | --- |
+| `index.html` | Markup and share-preview tags |
+| `styles.css` | All styling; each theme is a `[data-theme="…"]` block |
+| `theme.js` | Picks the theme before the first paint |
+| `wheel.js` | Everything else |
+| `tests/` | Playwright tests, run on every push |
+
+`index.html` loads the CSS and JS with a `?v=` number. Raise it whenever one of those
+files changes, so nobody gets the new page with an old cached script.
+
+The tests need Node 20 or newer:
+
+```bash
+npm ci
+npx playwright install chromium webkit
+npm test
+```
+
+`npm start` serves the site locally. `tests/share.spec.js` holds a share link made by
+an earlier version; it must keep opening, so never regenerate it to make a test pass.

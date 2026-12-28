@@ -5,6 +5,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Random Wheel</title>
+  <meta name="description" content="Can't decide? Add your options and spin a wheel, draw a card, or pull a slot machine. Share the list with one link.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Random Wheel">
+  <meta property="og:description" content="Can't decide? Spin a wheel, draw a card, or pull a slot machine.">
+  <meta property="og:url" content="https://ewanlb.github.io/random/">
+  <meta property="og:image" content="https://ewanlb.github.io/random/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,32 +23,36 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;700&family=Orbitron:wght@400;700;900&family=Roboto:wght@400;500&display=swap"
     rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 
 <body data-theme="glass">
-  <div id="themeSwitcher">
-    <select id="themeSelect">
+  <script src="theme.js?v=2"></script>
+  <header id="topBar">
+    <select id="themeSelect" aria-label="Theme">
+      <option value="cute">Cute</option>
       <option value="glass">Glassmorphism</option>
       <option value="casino">Casino Royale</option>
       <option value="cyberpunk">Cyberpunk</option>
     </select>
-  </div>
+    <button id="muteButton" class="ant-btn" title="Mute or unmute sounds" aria-label="Mute or unmute sounds">🔊</button>
+  </header>
 
   <div id="groupPanel" class="ant-card" role="region" aria-labelledby="groupPanelTitle">
-    <h2 id="groupPanelTitle" class="panel-title">Saved groups</h2>
+    <h2 id="groupPanelTitle" class="panel-title">
+      <!-- Only acts as a button on narrow screens, where the list folds away. -->
+      <button id="groupToggle" type="button" aria-expanded="false" aria-controls="groupList">
+        Saved groups <span id="groupCount"></span>
+      </button>
+    </h2>
     <ul id="groupList"></ul>
   </div>
-  <div id="menu" class="ant-card">
-    <button id="menuToggle" class="ant-btn ant-btn-primary" title="Switch mode" aria-label="Switch mode">☰</button>
-    <div id="menuItems">
-      <button id="menuWheel" class="ant-btn">Lucky Wheel</button>
-      <button id="menuCard" class="ant-btn">Lucky Draw</button>
-      <button id="menuSlot" class="ant-btn">Lucky Slot</button>
-    </div>
-  </div>
-  <button id="muteButton" class="ant-btn" title="Mute or unmute sounds" aria-label="Mute or unmute sounds">🔊</button>
   <h1 id="title">Lucky Wheel</h1>
+  <nav id="menu" aria-label="Ways to pick">
+    <button id="menuWheel" type="button"><span aria-hidden="true">🎡</span> Wheel</button>
+    <button id="menuCard" type="button"><span aria-hidden="true">🃏</span> Cards</button>
+    <button id="menuSlot" type="button"><span aria-hidden="true">🎰</span> Slot</button>
+  </nav>
   <div id="cardContainer" style="display: none;"></div>
 
   <!-- Slot Machine Container -->
@@ -60,6 +75,7 @@
     <div id="arrow"></div>
   </div>
   <p id="emptyHint" class="empty-hint" role="status" hidden></p>
+  <button id="startButton" type="button" class="ant-btn ant-btn-primary">Spin</button>
   <div id="controlsContainer">
     <!-- novalidate: wheel.js checks this itself so the message can be styled and can also
          catch a name that is nothing but spaces. -->
@@ -75,7 +91,6 @@
     <div id="addError" class="field-error" role="alert" hidden></div>
   </div>
   <ul id="optionList"></ul>
-  <div id="iconList"></div>
   <div id="iconPicker" role="dialog" aria-modal="true" aria-label="Choose an icon" style="display:none;">
     <input id="iconSearch" type="search" class="ant-input icon-picker-search" placeholder="Search icons"
       aria-label="Search icons" autocomplete="off">
@@ -189,7 +204,7 @@
       </div>
     </div>
   </div>
-  <script src="wheel.js"></script>
+  <script src="wheel.js?v=2"></script>
 </body>
 
 </html>

@@ -78,8 +78,7 @@ test('icon picker: search, pick, and persist', async ({ page }) => {
   await expect(rows(page).first().locator('.icon-btn')).toHaveText('🍕');
 });
 
-test('the mute choice is remembered', async ({ page, isMobile }) => {
-  test.fixme(isMobile, 'an option row sits on top of the mute button in Safari');
+test('the mute choice is remembered', async ({ page }) => {
   await open(page, { storage: { wheelMuted: 'false' } });
   await expect(page.locator('#muteButton')).toHaveText('🔊');
   await page.click('#muteButton');

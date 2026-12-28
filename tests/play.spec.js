@@ -103,9 +103,49 @@ test.describe('slot machine', () => {
   });
 });
 
+test('the start button plays whichever mode is showing', async ({ page }) => {
+  await open(page, { storage: { wheelOptions: LUNCH }, clock: true });
+  const start = page.locator('#startButton');
+
+  await start.click();
+  await expect(start).toHaveAttribute('aria-disabled', 'true');
+  await page.clock.runFor(SPIN_MS);
+  await expect(winner(page)).toContainText(await underPointer(page));
+  await winner(page).click();
+
+  await setMode(page, 'card');
+  await expect(start).toHaveText('Shuffle');
+  await start.click();
+  await page.clock.runFor(4000);
+  await expect(start).toHaveText('Pick one for me');
+  await start.click();
+  await expect(page.locator('#modalOverlay')).toBeVisible();
+  await winner(page).click();
+  await expect(start).toHaveText('Shuffle');
+
+  await setMode(page, 'slot');
+  await start.click();
+  await page.clock.runFor(6000);
+  await expect(page.locator('#modalOverlay')).toBeVisible();
+  await expect(start).toHaveAttribute('aria-disabled', 'false');
+});
+
+test('cards show their options until they are turned over', async ({ page }) => {
+  await open(page, { storage: { wheelOptions: LUNCH, wheelMode: 'card' }, clock: true });
+  const card = page.locator('.card').first();
+  await expect(card.locator('.front')).toBeVisible();
+  await expect(card.locator('.back')).toBeHidden();
+  await card.click();
+  await page.clock.runFor(4000);
+  await expect(page.locator('.card').first().locator('.front')).toBeHidden();
+  await expect(page.locator('.card').first().locator('.back')).toBeVisible();
+});
+
 test('the chosen mode is remembered', async ({ page }) => {
   await open(page, { storage: { wheelOptions: makeOptions(['A', 'B']) } });
   await setMode(page, 'slot');
+  await expect(page.locator('#menuSlot')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#menuWheel')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#title')).toHaveText('Lucky Slot');
   await page.reload();
   await expect(page.locator('#slotContainer')).toBeVisible();

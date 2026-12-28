@@ -5,7 +5,7 @@ const groups = ['Lunch', 'ThisIsAnAbsurdlyLongGroupNameWithNoSpacesAtAllToTestCl
 
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-for (const theme of ['glass', 'casino', 'cyberpunk']) {
+for (const theme of ['cute', 'glass', 'casino', 'cyberpunk']) {
   for (const mode of ['wheel', 'card', 'slot']) {
     test(`${theme} ${mode}: nothing hangs off the side`, async ({ page }, info) => {
       await open(page, { storage: { wheelOptions: options, wheelGroups: groups, wheelTheme: theme, wheelMode: mode } });
@@ -18,6 +18,35 @@ for (const theme of ['glass', 'casino', 'cyberpunk']) {
     });
   }
 }
+
+test('somebody new gets the cute theme, and keeps it', async ({ page }) => {
+  await open(page, { storage: { wheelMuted: null } });
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'cute');
+  await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'cute');
+  await expect(page.locator('#themeSelect')).toHaveValue('cute');
+});
+
+// Until the cute theme existed, the theme was saved only when it was changed. Everyone who
+// was happy with the default has no saved theme, and must not have the page restyled.
+test('somebody who has been here before keeps the look they know', async ({ page }) => {
+  await open(page, { storage: { wheelMuted: null, wheelOptions: options, wheelMode: 'wheel' } });
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'glass');
+  await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'glass');
+});
+
+test('on a phone the wheel and its button fit the first screen, groups or not', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  await page.setViewportSize({ width: 375, height: 645 });
+  await open(page, { storage: { wheelOptions: options, wheelGroups: groups } });
+  await expect(page.locator('#groupList')).toBeHidden();
+  await expect(page.locator('#startButton')).toBeInViewport({ ratio: 1 });
+  await page.click('#groupToggle');
+  await expect(page.locator('#groupList')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#groupList')).toBeVisible();
+});
 
 test('the theme choice is remembered', async ({ page }) => {
   await open(page);

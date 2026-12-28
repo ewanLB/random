@@ -5,14 +5,14 @@ const newItemInput = document.getElementById('newItem');
 const addError = document.getElementById('addError');
 const resetButton = document.getElementById('resetButton');
 const optionList = document.getElementById('optionList');
-const iconList = document.getElementById('iconList');
 const emptyHint = document.getElementById('emptyHint');
 const modalOverlay = document.getElementById('modalOverlay');
 const modalContent = document.getElementById('modalContent');
 const menuWheel = document.getElementById('menuWheel');
 const menuDraw = document.getElementById('menuDraw');
-const menuToggle = document.getElementById('menuToggle');
-const menu = document.getElementById('menu');
+const startButton = document.getElementById('startButton');
+const groupToggle = document.getElementById('groupToggle');
+const groupCount = document.getElementById('groupCount');
 const muteButton = document.getElementById('muteButton');
 const cardContainer = document.getElementById('cardContainer');
 const wheelContainer = document.getElementById('wheelContainer');
@@ -97,15 +97,16 @@ function normalizeOptions(list) {
 
 const MODES = ['wheel', 'card', 'slot'];
 
-let currentTheme = readText('wheelTheme') || 'glass';
+// theme.js has already chosen it.
+let currentTheme = document.body.dataset.theme;
 let currentMode = MODES.includes(readText('wheelMode')) ? readText('wheelMode') : 'wheel';
 const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-document.body.dataset.theme = currentTheme;
 if (themeSelect) {
   themeSelect.value = currentTheme;
   themeSelect.addEventListener('change', (e) => {
     currentTheme = e.target.value;
     document.body.dataset.theme = currentTheme;
+    loadThemeFonts(currentTheme);
     writeText('wheelTheme', currentTheme);
     drawRouletteWheel();
     updateOptionList();
@@ -473,8 +474,6 @@ function setOptionIcon(option, icon) {
   drawRouletteWheel();
   if (currentMode === 'card') initCards();
   if (currentMode === 'slot') initSlot();
-  // The legend under the list used to go stale until the next full re-render.
-  updateIconList();
 }
 
 function renderIconPicker(query) {
@@ -632,6 +631,7 @@ function wedgeAngle() {
 }
 
 function saveOptions() {
+  wheelLanded = false;
   writeText('wheelOptions', JSON.stringify(options));
 }
 
@@ -723,8 +723,8 @@ function updateOptionList() {
   if (currentMode === 'slot') {
     initSlot();
   }
-  updateIconList();
   updateEmptyHint();
+  updateStartButton();
 }
 
 // Rebuilding the list throws away the control that was just used, which dropped keyboard
@@ -743,26 +743,14 @@ function updateEmptyHint() {
     : 'Nothing to pick from yet. Add an option below.';
 }
 
-function updateIconList() {
-  iconList.innerHTML = '';
-  const used = [];
-  options.forEach(o => {
-    if (o.icon && !used.includes(o.icon)) used.push(o.icon);
-  });
-  used.forEach(ic => {
-    const span = document.createElement('span');
-    span.textContent = ic;
-    span.style.margin = '0 4px';
-    iconList.appendChild(span);
-  });
-}
-
 function saveGroups() {
   writeText('wheelGroups', JSON.stringify(groups));
 }
 
 function updateGroupList() {
   groupListEl.innerHTML = '';
+  groupCount.textContent = `(${groups.length})`;
+  document.body.classList.toggle('has-groups', groups.length > 0);
   if (groups.length === 0) {
     groupPanel.style.display = 'none';
     return;
@@ -821,6 +809,20 @@ function updateGroupList() {
     groupListEl.appendChild(li);
   });
 }
+
+// On a narrow screen the list sits above the wheel, so it starts folded; whether it was left
+// open is remembered. Wide screens always show it, in CSS.
+function setGroupsOpen(open) {
+  groupPanel.classList.toggle('open', open);
+  groupToggle.setAttribute('aria-expanded', String(open));
+}
+
+groupToggle.addEventListener('click', () => {
+  const open = !groupPanel.classList.contains('open');
+  setGroupsOpen(open);
+  writeText('wheelGroupsOpen', open);
+});
+setGroupsOpen(readText('wheelGroupsOpen') === 'true');
 
 function applyOptions(newOptions) {
   options = JSON.parse(JSON.stringify(newOptions));
@@ -1168,19 +1170,122 @@ function fitWheelText(text, maxWidth, baseFont) {
 // Radius of the painted wheel as a share of the canvas; clicks use the same figure.
 const WHEEL_RADIUS = 0.45;
 
+const CUTE_INK = '#5a3d4d';
+const CUTE_FONT = '"Fredoka", "Huninn", "PingFang TC", "Microsoft JhengHei", sans-serif';
+const CUTE_COLORS = ['#ffb3c6', '#ffcf9f', '#fbe58b', '#b5e8b9', '#9fe0dc', '#a9d6fb', '#cbbcf6'];
+
+// A candy rim with studs, and a cat in the hub that watches the wheel go round.
+function drawCuteTrim(center, outer, inner) {
+  const rim = outer * 0.075;
+  const ring = (radius, width, color) => {
+    ctx.beginPath();
+    ctx.arc(center, center, radius, 0, Math.PI * 2);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  };
+  ctx.save();
+  ring(outer, rim + 5, CUTE_INK);
+  ring(outer, rim, '#ff9db8');
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 20; i++) {
+    const a = startAngle + i * Math.PI / 10;
+    ctx.beginPath();
+    ctx.arc(center + Math.cos(a) * outer, center + Math.sin(a) * outer, rim * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Everything below is in units of the hub's radius.
+  ctx.translate(center, center);
+  ctx.scale(inner, inner);
+  ctx.lineWidth = 0.07;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = CUTE_INK;
+  const line = (...points) => {
+    ctx.beginPath();
+    points.forEach(([x, y]) => ctx.lineTo(x, y));
+    ctx.stroke();
+  };
+  const curve = (x, y, radius, from, to) => {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, from * Math.PI, to * Math.PI);
+    ctx.stroke();
+  };
+  const dot = (x, y, rx, ry, color) => {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+
+  [-1, 1].forEach(side => {
+    ctx.beginPath();
+    ctx.moveTo(side * 0.92, -0.35);
+    ctx.lineTo(side * 0.82, -1.22);
+    ctx.lineTo(side * 0.22, -0.92);
+    ctx.fillStyle = '#ffb3c6';
+    ctx.fill();
+    ctx.stroke();
+  });
+  dot(0, 0, 1, 1, '#fffaf3');
+  curve(0, 0, 1, 0, 2);
+  [-1, 1].forEach(side => {
+    dot(side * 0.58, 0.24, 0.17, 0.11, '#ffb3c6');
+    line([side * 0.8, 0.08], [side * 1.12, 0.02]);
+    line([side * 0.8, 0.24], [side * 1.12, 0.28]);
+  });
+  dot(0, 0.12, 0.08, 0.06, CUTE_INK);
+
+  if (wheelSpinning) {
+    // Eyes follow the wheel, mouth open.
+    [-1, 1].forEach(side => {
+      dot(side * 0.36, -0.12, 0.2, 0.2, '#fff');
+      curve(side * 0.36, -0.12, 0.2, 0, 2);
+      dot(side * 0.36 + Math.cos(startAngle) * 0.09, -0.12 + Math.sin(startAngle) * 0.09, 0.09, 0.09, CUTE_INK);
+    });
+    dot(0, 0.42, 0.11, 0.14, CUTE_INK);
+  } else if (countActive() === 0) {
+    [-1, 1].forEach(side => curve(side * 0.36, -0.14, 0.14, 0.1, 0.9));
+    line([-0.1, 0.38], [0.1, 0.38]);
+  } else if (wheelLanded) {
+    [-1, 1].forEach(side => curve(side * 0.36, -0.04, 0.15, 1.1, 1.9));
+    ctx.beginPath();
+    ctx.arc(0, 0.28, 0.24, 0, Math.PI);
+    ctx.closePath();
+    ctx.fillStyle = '#ff7a9c';
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    [-1, 1].forEach(side => {
+      dot(side * 0.36, -0.1, 0.1, 0.14, CUTE_INK);
+      dot(side * 0.36 + 0.03, -0.15, 0.035, 0.045, '#fff');
+      curve(side * 0.11, 0.24, 0.11, 0, 1);
+    });
+  }
+  ctx.restore();
+}
+
 function drawRouletteWheel() {
   const active = options.filter(o => o.active);
   const size = wheelSize;
   const center = size / 2;
   const outsideRadius = size * WHEEL_RADIUS;
-  const iconRadius = size * 0.35;
-  const textRadius = size * 0.28;
+  const chord = radius => 2 * radius * Math.sin(Math.min(arc, Math.PI) / 2);
+  // With many options the wedges get too narrow for a label across them: thirty options
+  // left one character each. Past that point labels run outwards along the wedge instead.
+  const outward = active.length > 10;
+  const iconRadius = size * (outward ? 0.37 : 0.35);
+  const textRadius = size * (outward ? 0.225 : 0.28);
+  const iconSize = Math.max(Math.min(32, size * 0.075, chord(iconRadius) * 0.8), 9);
   const insideRadius = size * 0.1;
   // Labels run tangentially at textRadius, so their room is the wedge chord there,
   // capped by how much of the wheel is left at that distance from the centre.
-  const wedgeSpan = 2 * textRadius * Math.sin(Math.min(arc, Math.PI) / 2);
+  const wedgeSpan = chord(textRadius);
   const wheelSpan = 2 * Math.sqrt(Math.max(outsideRadius ** 2 - textRadius ** 2, 0));
-  const textMaxWidth = Math.max(Math.min(wedgeSpan, wheelSpan) * 0.85, 24);
+  const textMaxWidth = outward
+    ? size * 0.2
+    : Math.max(Math.min(wedgeSpan, wheelSpan) * 0.85, 24);
 
   ctx.setTransform(wheelRatio, 0, 0, wheelRatio, 0, 0);
   ctx.clearRect(0, 0, size, size);
@@ -1190,7 +1295,14 @@ function drawRouletteWheel() {
   // Theme-specific settings
   let strokeColor, strokeWidth, shadowColor, shadowBlur, fontMain, fontIcon, textColor;
 
-  if (currentTheme === 'cyberpunk') {
+  if (currentTheme === 'cute') {
+    strokeColor = '#fff';
+    strokeWidth = 3;
+    fontMain = `600 16px ${CUTE_FONT}`;
+    fontIcon = `32px ${CUTE_FONT}`;
+    textColor = CUTE_INK;
+    ctx.shadowColor = 'transparent';
+  } else if (currentTheme === 'cyberpunk') {
     strokeColor = '#00f3ff';
     strokeWidth = 2;
     shadowColor = '#00f3ff';
@@ -1220,6 +1332,13 @@ function drawRouletteWheel() {
     textColor = '#2d3748';
     ctx.shadowColor = shadowColor;
     ctx.shadowBlur = blur(shadowBlur);
+  }
+
+  fontIcon = fontIcon.replace('32px', `${iconSize}px`);
+  if (outward) {
+    // As tall as the wedge allows where the label starts, near the hub.
+    const height = Math.max(Math.min(16, chord(size * 0.17) * 0.8), 8);
+    fontMain = fontMain.replace('16px', `${height}px`);
   }
 
   for (let i = 0; i < active.length; i++) {
@@ -1284,9 +1403,14 @@ function drawRouletteWheel() {
     ctx.textBaseline = 'middle';
     ctx.translate(center + Math.cos(angle + arc / 2) * textRadius,
       center + Math.sin(angle + arc / 2) * textRadius);
-    ctx.rotate(angle + arc / 2 + Math.PI / 2);
+    ctx.rotate(angle + arc / 2 + (outward ? 0 : Math.PI / 2));
     ctx.fillText(label.text, 0, 0);
     ctx.restore();
+  }
+
+  if (currentTheme === 'cute') {
+    drawCuteTrim(center, outsideRadius, insideRadius);
+    return;
   }
 
   // Outer Ring
@@ -1349,7 +1473,14 @@ function optionColor(option) {
   return getColor(Math.max(options.indexOf(option), 0), options.length);
 }
 
+// Cycle a palette round the wheel without the last wedge matching the first one beside it.
+function cycleColor(colors, index, total) {
+  const last = total > 1 && index === total - 1;
+  return colors[(last && index % colors.length === 0 ? 2 : index) % colors.length];
+}
+
 function getColor(index, total) {
+  if (currentTheme === 'cute') return cycleColor(CUTE_COLORS, index, total);
   if (currentTheme === 'cyberpunk') {
     const colors = [
       'rgba(0, 243, 255, 0.4)', // Cyan
@@ -1357,7 +1488,7 @@ function getColor(index, total) {
       'rgba(252, 238, 10, 0.4)', // Yellow
       'rgba(118, 75, 162, 0.4)'  // Purple
     ];
-    return colors[index % colors.length];
+    return cycleColor(colors, index, total);
   } else if (currentTheme === 'casino') {
     return `hsl(${index * 360 / total}, 85%, 45%)`;
   } else {
@@ -1366,6 +1497,7 @@ function getColor(index, total) {
 }
 
 let wheelSpinning = false;
+let wheelLanded = false; // stopped on a result, until the next spin or edit
 let wheelFrame = 0;
 
 function spin(e) {
@@ -1380,6 +1512,8 @@ function spin(e) {
   }
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   wheelSpinning = true;
+  wheelLanded = false;
+  updateStartButton();
   startSpinSound();
 
   // Draw where the wheel comes to rest first, evenly over the whole circle, then animate
@@ -1407,6 +1541,9 @@ function spin(e) {
 
 function finishSpin() {
   wheelSpinning = false;
+  wheelLanded = true;
+  updateStartButton();
+  drawRouletteWheel();
   stopSpinSound();
   const active = options.filter(o => o.active);
   if (active.length) showModal(active[pointedIndex()]);
@@ -1467,6 +1604,7 @@ function startFireworks() {
   canvas.id = 'fireworks';
   document.body.appendChild(canvas);
   const fctx = canvas.getContext('2d');
+  const confetti = currentTheme === 'cute';
   const particles = [];
   function burst(x, y) {
     for (let i = 0; i < 20; i++) {
@@ -1480,7 +1618,19 @@ function startFireworks() {
       });
     }
   }
-  for (let b = 0; b < 3; b++) {
+  for (let i = 0; confetti && i < 140; i++) {
+    particles.push({
+      x: getRandomFloat(0, canvas.width),
+      y: getRandomFloat(-canvas.height * 0.6, 0),
+      vx: getRandomFloat(-1, 1),
+      vy: getRandomFloat(3, 6),
+      alpha: getRandomFloat(1.6, 2),
+      angle: getRandomFloat(0, Math.PI),
+      spin: getRandomFloat(-0.15, 0.15),
+      color: CUTE_COLORS[i % CUTE_COLORS.length]
+    });
+  }
+  for (let b = 0; !confetti && b < 3; b++) {
     burst(getRandomFloat(0, canvas.width), getRandomFloat(0, canvas.height / 2));
   }
   let frame = 0;
@@ -1493,8 +1643,17 @@ function startFireworks() {
       p.alpha -= 0.01;
     });
     particles.filter(p => p.alpha > 0).forEach(p => {
-      fctx.globalAlpha = p.alpha;
+      fctx.globalAlpha = Math.min(p.alpha, 1);
       fctx.fillStyle = p.color;
+      if (confetti) {
+        p.angle += p.spin;
+        fctx.save();
+        fctx.translate(p.x, p.y);
+        fctx.rotate(p.angle);
+        fctx.fillRect(-5, -8, 10, 16);
+        fctx.restore();
+        return;
+      }
       fctx.beginPath();
       fctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
       fctx.fill();
@@ -1514,6 +1673,11 @@ let drawPhase = 'front';
 // Bumped whenever the cards are dealt again or left behind. Flip and shuffle timers from an
 // earlier deal used to run on, which could mark face-up, unshuffled cards as ready to pick.
 let cardDeal = 0;
+
+function setDrawPhase(phase) {
+  drawPhase = phase;
+  updateStartButton();
+}
 
 function initCards() {
   cardDeal++;
@@ -1546,7 +1710,7 @@ function initCards() {
       handleCardClick(e);
     });
   });
-  drawPhase = 'front';
+  setDrawPhase('front');
 }
 
 function flipAllToBack() {
@@ -1555,10 +1719,10 @@ function flipAllToBack() {
   cards.forEach((c, i) => {
     setTimeout(() => { if (deal !== cardDeal) return; c.classList.add('flipped'); playFlipSound(); }, i * 150);
   });
-  drawPhase = 'animating';
+  setDrawPhase('animating');
   const totalTime = cards.length * 150 + 600;
   setTimeout(() => {
-    if (deal === cardDeal) shuffleCards(() => { drawPhase = 'back'; });
+    if (deal === cardDeal) shuffleCards(() => setDrawPhase('back'));
   }, totalTime);
 }
 
@@ -1608,6 +1772,36 @@ function handleCardClick(e) {
     revealCard(card);
   }
 }
+
+/* ---------- Start button ---------- */
+
+// Nothing used to say the wheel, the cards or the lever were there to be clicked. They all
+// still are; this is the same action with a label on it.
+function updateStartButton() {
+  let label = wheelSpinning ? 'Spinning…' : 'Spin';
+  let busy = wheelSpinning;
+  if (currentMode === 'card') {
+    label = { front: 'Shuffle', animating: 'Shuffling…', back: 'Pick one for me' }[drawPhase];
+    busy = drawPhase === 'animating';
+  } else if (currentMode === 'slot') {
+    label = slotSpinning ? 'Spinning…' : 'Pull the lever';
+    busy = slotSpinning;
+  }
+  startButton.textContent = label;
+  // aria-disabled rather than disabled, which would drop keyboard focus on every spin.
+  startButton.setAttribute('aria-disabled', String(busy || countActive() === 0));
+}
+
+startButton.addEventListener('click', () => {
+  if (startButton.getAttribute('aria-disabled') === 'true') return;
+  if (currentMode === 'wheel') spin();
+  if (currentMode === 'slot') pullLever();
+  if (currentMode === 'card') {
+    const cards = cardContainer.children;
+    if (drawPhase === 'front') flipAllToBack();
+    else revealCard(cards[getRandomInt(0, cards.length)]);
+  }
+});
 
 canvas.addEventListener('click', spin);
 // The wheel was mouse-only; it is focusable now, so let Enter/Space spin it.
@@ -1696,8 +1890,8 @@ function playWinSound() {
 }
 
 function setLeverBusy(busy) {
-  if (!slotLever) return;
   slotLever.setAttribute('aria-disabled', busy ? 'true' : 'false');
+  updateStartButton();
 }
 
 function spinSlot() {
@@ -1762,27 +1956,29 @@ const LEVER_BOTTOM_MS = 205;
 const LEVER_PULL_MS = 900;
 
 const slotLever = document.getElementById('slotLever');
-if (slotLever) {
-  const pullLever = () => {
-    if (slotSpinning || slotLever.classList.contains('pulled')) return;
 
-    slotLever.classList.add('pulled');
+function pullLever() {
+  if (slotSpinning || slotLever.classList.contains('pulled')) return;
 
-    // The reels take off as the handle bottoms out, so the pull looks like it drives them.
-    setTimeout(spinSlot, LEVER_BOTTOM_MS);
-    setTimeout(() => slotLever.classList.remove('pulled'), LEVER_PULL_MS);
-  };
-  slotLever.addEventListener('click', pullLever);
-  // The lever is a div, so it needed its own keyboard handling.
-  slotLever.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    pullLever();
-  });
+  slotLever.classList.add('pulled');
+
+  // The reels take off as the handle bottoms out, so the pull looks like it drives them.
+  setTimeout(spinSlot, LEVER_BOTTOM_MS);
+  setTimeout(() => slotLever.classList.remove('pulled'), LEVER_PULL_MS);
 }
+
+slotLever.addEventListener('click', pullLever);
+// The lever is a div, so it needed its own keyboard handling.
+slotLever.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  pullLever();
+});
 
 // Menu Navigation
 const MODE_TITLES = { wheel: 'Lucky Wheel', card: 'Lucky Draw', slot: 'Lucky Slot' };
+
+const MODE_BUTTONS = { wheel: menuWheel, card: menuCard, slot: menuSlot };
 
 function setMode(mode) {
   if (mode !== currentMode) {
@@ -1793,6 +1989,7 @@ function setMode(mode) {
     cardDeal++;
   }
   currentMode = mode;
+  document.body.dataset.mode = mode;
   writeText('wheelMode', mode);
   title.textContent = MODE_TITLES[mode];
   wheelContainer.style.display = mode === 'wheel' ? 'block' : 'none';
@@ -1803,7 +2000,10 @@ function setMode(mode) {
   if (mode === 'wheel') resizeCanvas();
   if (mode === 'card') initCards();
   if (mode === 'slot') initSlot();
-  menu.classList.remove('open');
+  Object.entries(MODE_BUTTONS).forEach(([name, button]) => {
+    button.setAttribute('aria-pressed', String(name === mode));
+  });
+  updateStartButton();
 }
 
 menuWheel.addEventListener('click', () => setMode('wheel'));
@@ -1849,10 +2049,6 @@ muteButton.addEventListener('click', function () {
   muted = !muted;
   muteButton.textContent = muted ? '🔇' : '🔊';
   writeText('wheelMuted', muted);
-});
-
-menuToggle.addEventListener('click', function () {
-  menu.classList.toggle('open');
 });
 
 saveButton.addEventListener('click', openGroupNameModal);

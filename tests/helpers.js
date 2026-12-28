@@ -34,9 +34,7 @@ async function open(page, { storage = {}, path = '', clock = false } = {}) {
 }
 
 async function setMode(page, mode) {
-  const button = page.locator({ wheel: '#menuWheel', card: '#menuCard', slot: '#menuSlot' }[mode]);
-  if (!await button.isVisible()) await page.locator('#menuToggle').click();
-  await button.click();
+  await page.click({ wheel: '#menuWheel', card: '#menuCard', slot: '#menuSlot' }[mode]);
 }
 
 const stored = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
