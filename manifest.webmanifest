@@ -2,7 +2,7 @@
   "id": "/random/",
   "name": "Random Wheel",
   "short_name": "Random Wheel",
-  "description": "Can't decide? Spin a wheel, draw a card, or pull a slot machine.",
+  "description": "Can't decide? Spin a wheel, draw a card, pull a slot machine or open a capsule.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

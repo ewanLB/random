@@ -47,6 +47,7 @@ const arrowEl = document.getElementById("arrow");
 const themeSelect = document.getElementById('themeSelect');
 const menuCard = document.getElementById('menuCard');
 const menuSlot = document.getElementById('menuSlot');
+const menuGacha = document.getElementById('menuGacha');
 const controlsContainer = document.getElementById('controlsContainer');
 const slotContainer = document.getElementById('slotContainer');
 const groupPanel = document.getElementById('groupPanel');
@@ -95,7 +96,7 @@ function normalizeOptions(list) {
     });
 }
 
-const MODES = ['wheel', 'card', 'slot'];
+const MODES = ['wheel', 'card', 'slot', 'gacha'];
 
 // theme.js has already chosen it.
 let currentTheme = document.body.dataset.theme;
@@ -744,6 +745,9 @@ function updateOptionList() {
   if (currentMode === 'slot') {
     initSlot();
   }
+  if (currentMode === 'gacha') {
+    initGacha();
+  }
   updateEmptyHint();
   updateStartButton();
 }
@@ -1174,6 +1178,7 @@ function closeWinnerModal() {
       cardContainer.firstElementChild.focus({ preventScroll: true });
     }
   }
+  if (currentMode === 'gacha') closeGacha();
   // Slot mode does not reset on close, keeps the winner visible
 }
 
@@ -1867,6 +1872,9 @@ function updateStartButton() {
   } else if (currentMode === 'slot') {
     label = slotSpinning ? 'Spinning…' : 'Pull the lever';
     busy = slotSpinning;
+  } else if (currentMode === 'gacha') {
+    label = { idle: 'Turn the knob', turning: 'Turning…', dropped: 'Open it', opening: 'Opening…' }[gachaPhase];
+    busy = gachaPhase === 'turning' || gachaPhase === 'opening';
   }
   startButton.textContent = label;
   // aria-disabled rather than disabled, which would drop keyboard focus on every spin.
@@ -1877,6 +1885,10 @@ startButton.addEventListener('click', () => {
   if (startButton.getAttribute('aria-disabled') === 'true') return;
   if (currentMode === 'wheel') spin();
   if (currentMode === 'slot') pullLever();
+  if (currentMode === 'gacha') {
+    if (gachaPhase === 'dropped') openGacha();
+    else turnGacha();
+  }
   if (currentMode === 'card') {
     const cards = cardContainer.children;
     if (drawPhase === 'front') flipAllToBack();
@@ -2057,9 +2069,9 @@ slotLever.addEventListener('keydown', (e) => {
 });
 
 // Menu Navigation
-const MODE_TITLES = { wheel: 'Lucky Wheel', card: 'Lucky Draw', slot: 'Lucky Slot' };
+const MODE_TITLES = { wheel: 'Lucky Wheel', card: 'Lucky Draw', slot: 'Lucky Slot', gacha: 'Lucky Gacha' };
 
-const MODE_BUTTONS = { wheel: menuWheel, card: menuCard, slot: menuSlot };
+const MODE_BUTTONS = { wheel: menuWheel, card: menuCard, slot: menuSlot, gacha: menuGacha };
 
 function setMode(mode) {
   if (mode !== currentMode) {
@@ -2067,6 +2079,7 @@ function setMode(mode) {
     // over the next one.
     cancelSpin();
     cancelSlot();
+    gachaRun++;
     cardDeal++;
   }
   currentMode = mode;
@@ -2076,11 +2089,13 @@ function setMode(mode) {
   wheelContainer.style.display = mode === 'wheel' ? 'block' : 'none';
   cardContainer.style.display = mode === 'card' ? 'grid' : 'none';
   slotContainer.style.display = mode === 'slot' ? 'flex' : 'none';
+  gachaContainer.style.display = mode === 'gacha' ? 'block' : 'none';
   // The wheel has only just become measurable, and the window may have been resized while
   // another mode was showing.
   if (mode === 'wheel') resizeCanvas();
   if (mode === 'card') initCards();
   if (mode === 'slot') initSlot();
+  if (mode === 'gacha') initGacha();
   Object.entries(MODE_BUTTONS).forEach(([name, button]) => {
     button.setAttribute('aria-pressed', String(name === mode));
   });
@@ -2090,6 +2105,7 @@ function setMode(mode) {
 menuWheel.addEventListener('click', () => setMode('wheel'));
 menuCard.addEventListener('click', () => setMode('card'));
 menuSlot.addEventListener('click', () => setMode('slot'));
+menuGacha.addEventListener('click', () => setMode('gacha'));
 
 newItemInput.addEventListener('input', () => clearFieldError(newItemInput, addError));
 

@@ -5,12 +5,13 @@
 // offline copy never mixes a new page with old scripts.
 //
 // `npm run stamp` fills in these two; do not edit them by hand.
-const RELEASE = 'adcd436c';
+const RELEASE = 'd57937b0';
 const FILES = [
   './',
-  'styles.css?v=e7d677b6',
+  'styles.css?v=9e25d3a4',
   'theme.js?v=c64a8360',
-  'wheel.js?v=a33ac177',
+  'gacha.js?v=49f0db4c',
+  'wheel.js?v=807d33bb',
   'manifest.webmanifest',
   'favicon.svg',
   'apple-touch-icon.png',

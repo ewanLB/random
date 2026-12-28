@@ -6,7 +6,7 @@ const groups = ['Lunch', 'ThisIsAnAbsurdlyLongGroupNameWithNoSpacesAtAllToTestCl
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 for (const theme of ['cute', 'glass', 'casino', 'cyberpunk']) {
-  for (const mode of ['wheel', 'card', 'slot']) {
+  for (const mode of ['wheel', 'card', 'slot', 'gacha']) {
     test(`${theme} ${mode}: nothing hangs off the side`, async ({ page }, info) => {
       await open(page, { storage: { wheelOptions: options, wheelGroups: groups, wheelTheme: theme, wheelMode: mode } });
       await expect(page.locator('body')).toHaveAttribute('data-theme', theme);
@@ -14,6 +14,11 @@ for (const theme of ['cute', 'glass', 'casino', 'cyberpunk']) {
       for (const width of widths) {
         await page.setViewportSize({ width, height: 740 });
         expect(await overflow(page), `${width}px wide`).toBeLessThanOrEqual(0);
+        const tabs = await page.evaluate(() => {
+          const edge = document.getElementById('menu').getBoundingClientRect().right;
+          return document.getElementById('menuGacha').getBoundingClientRect().right - edge;
+        });
+        expect(tabs, `tabs at ${width}px wide`).toBeLessThanOrEqual(0);
       }
     });
   }
@@ -41,6 +46,9 @@ test('on a phone the wheel and its button fit the first screen, groups or not', 
   await page.setViewportSize({ width: 375, height: 645 });
   await open(page, { storage: { wheelOptions: options, wheelGroups: groups } });
   await expect(page.locator('#groupList')).toBeHidden();
+  await expect(page.locator('#startButton')).toBeInViewport({ ratio: 1 });
+  await page.click('#menuGacha');
+  await expect(page.locator('#gachaMachine')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#startButton')).toBeInViewport({ ratio: 1 });
   await page.click('#groupToggle');
   await expect(page.locator('#groupList')).toBeVisible();
@@ -71,7 +79,7 @@ for (const [width, height] of [[667, 331], [844, 340]]) {
     test.skip(!isMobile, 'phones only');
     await page.setViewportSize({ width, height });
     await open(page, { storage: { wheelOptions: options, wheelGroups: groups } });
-    for (const [tab, game] of [['#menuWheel', '#wheelContainer'], ['#menuSlot', '#slotMachine'], ['#menuCard', '.card >> nth=0']]) {
+    for (const [tab, game] of [['#menuWheel', '#wheelContainer'], ['#menuSlot', '#slotMachine'], ['#menuGacha', '#gachaMachine'], ['#menuCard', '.card >> nth=0']]) {
       await page.click(tab);
       await expect(page.locator(game)).toBeInViewport({ ratio: 1 });
       await expect(page.locator('#startButton')).toBeInViewport({ ratio: 1 });

@@ -6,7 +6,7 @@ const path = require('path');
 const { createHash } = require('crypto');
 
 const root = path.join(__dirname, '..');
-const versioned = ['styles.css', 'theme.js', 'wheel.js'];
+const versioned = ['styles.css', 'theme.js', 'gacha.js', 'wheel.js'];
 const plain = ['manifest.webmanifest', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'clap.m4a'];
 
 const read = file => fs.readFileSync(path.join(root, file));

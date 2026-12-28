@@ -6,8 +6,8 @@ and spin a wheel to randomly choose one.
 
 ## Features
 
-- Three ways to pick, on tabs under the title: a wheel, a card draw and a slot machine,
-  each with one obvious button to start it
+- Four ways to pick, on tabs under the title: a wheel, a card draw, a slot machine and a
+  capsule machine whose knob can be turned by hand, each with one obvious button to start it
 - Four themes: Cute, Glassmorphism, Casino Royale and Cyberpunk. First-time visitors get
   Cute; anyone who already has data saved keeps the theme they had
 - Sound effects for spinning and celebrating
@@ -80,6 +80,7 @@ The site has no build step: what is in the repository is what GitHub Pages serve
 | `index.html` | Markup and share-preview tags |
 | `styles.css` | All styling; each theme is a `[data-theme="…"]` block |
 | `theme.js` | Picks the theme before the first paint |
+| `gacha.js` | The capsule machine |
 | `wheel.js` | Everything else |
 | `sw.js` | The offline copy; online, the network always comes first |
 | `manifest.webmanifest`, `icon-*.png` | How the installed app looks |

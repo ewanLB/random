@@ -2240,6 +2240,438 @@ body[data-theme="cute"] {
   }
 }
 
+/* ---------- Capsule machine ---------- */
+
+/* Every length is in em of this one size, so the whole machine scales as a piece. */
+:root {
+  --gacha-u: 12.5px;
+  --gacha-line: 1px solid rgba(255, 255, 255, 0.8);
+  --gacha-body: linear-gradient(135deg, #7f8cf0, #a77bd6);
+  --gacha-dome: rgba(255, 255, 255, 0.3);
+  --gacha-chute: rgba(38, 32, 84, 0.55);
+  --gacha-knob: #fff;
+  --gacha-grip: #667eea;
+  --gacha-shadow: 0 1em 2em rgba(31, 38, 135, 0.25);
+  --capsule-shell: rgba(255, 255, 255, 0.85);
+  --capsule-line: rgba(74, 85, 104, 0.35);
+  --capsule-1: #f79ab5;
+  --capsule-2: #7cc4f5;
+  --capsule-3: #ffd36b;
+  --capsule-4: #86dba4;
+  --capsule-5: #b59cf0;
+}
+
+[data-theme="cute"] {
+  --gacha-line: 3px solid #5a3d4d;
+  --gacha-body: #ff9db8;
+  --gacha-dome: #e9f7fb;
+  --gacha-chute: #7b5366;
+  --gacha-knob: #fffdf9;
+  --gacha-grip: #fbe58b;
+  --gacha-shadow: 0 0.5em 0 #5a3d4d;
+  --capsule-shell: #fffdf9;
+  --capsule-line: #5a3d4d;
+  --capsule-1: #ff9db8;
+  --capsule-2: #a9d6fb;
+  --capsule-3: #fbe58b;
+  --capsule-4: #a5e3ab;
+  --capsule-5: #cbbcf6;
+}
+
+[data-theme="casino"] {
+  --gacha-line: 4px solid #d4af37;
+  --gacha-body: linear-gradient(#7d0f0f, #4a0505);
+  --gacha-dome: rgba(255, 236, 190, 0.1);
+  --gacha-chute: #140000;
+  --gacha-knob: linear-gradient(135deg, #bf953f, #fcf6ba, #b38728, #fbf5b7, #aa771c);
+  --gacha-grip: #7d0f0f;
+  --gacha-shadow: 0 0 3em rgba(212, 175, 55, 0.4);
+  --capsule-shell: #f6ead0;
+  --capsule-line: #6d5412;
+  --capsule-1: #c62828;
+  --capsule-2: #d4af37;
+  --capsule-3: #1f7a43;
+  --capsule-4: #3a3a3a;
+  --capsule-5: #1d4e9e;
+}
+
+[data-theme="cyberpunk"] {
+  --gacha-line: 2px solid #00f3ff;
+  --gacha-body: #0a0a18;
+  --gacha-dome: rgba(0, 243, 255, 0.06);
+  --gacha-chute: #000;
+  --gacha-knob: #05050f;
+  --gacha-grip: #ff00ff;
+  --gacha-shadow: 0 0 2em rgba(0, 243, 255, 0.55);
+  --capsule-shell: rgba(224, 250, 255, 0.25);
+  --capsule-line: #e0faff;
+  --capsule-1: #ff00ff;
+  --capsule-2: #00c8d4;
+  --capsule-3: #e0d30a;
+  --capsule-4: #7a3df0;
+  --capsule-5: #ff2a6d;
+}
+
+#gachaContainer {
+  margin-top: 24px;
+}
+
+#gachaMachine {
+  position: relative;
+  width: 26em;
+  margin: 0 auto;
+  font-size: var(--gacha-u);
+}
+
+#gachaMachine * {
+  box-sizing: border-box;
+}
+
+.gacha-lid {
+  width: 9em;
+  height: 2em;
+  margin: 0 auto;
+  background: var(--gacha-body);
+  border: var(--gacha-line);
+  border-bottom: 0;
+  border-radius: 1.4em 1.4em 0 0;
+}
+
+.gacha-dome {
+  position: relative;
+  /* Content-sized inside its border, so the pile fits whatever the border's width. */
+  box-sizing: content-box !important;
+  width: 23.6em;
+  height: 18.5em;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--gacha-dome);
+  border: var(--gacha-line);
+  border-bottom: 0;
+  border-radius: 11.8em 11.8em 1em 1em / 11em 11em 1em 1em;
+}
+
+/* The shine on the glass. */
+.gacha-dome::after {
+  content: '';
+  position: absolute;
+  left: 2.6em;
+  top: 2.6em;
+  width: 3em;
+  height: 6em;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  transform: rotate(32deg);
+}
+
+[data-theme="casino"] .gacha-dome::after,
+[data-theme="cyberpunk"] .gacha-dome::after {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.gacha-ball {
+  position: absolute;
+  width: 5.5em;
+  height: 5.5em;
+  border: 0.18em solid var(--capsule-line);
+  border-radius: 50%;
+  background: linear-gradient(var(--capsule-shell) 47%, var(--capsule-line) 47% 52%, var(--capsule) 52%);
+  transform: rotate(var(--tilt));
+}
+
+[data-phase="turning"] .gacha-ball {
+  animation: gacha-jostle 0.28s ease-in-out infinite alternate;
+}
+
+@keyframes gacha-jostle {
+  from { transform: translate(-0.25em, 0.1em) rotate(calc(var(--tilt) - 14deg)); }
+  to { transform: translate(0.3em, -0.9em) rotate(calc(var(--tilt) + 16deg)); }
+}
+
+.gacha-body {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 26em;
+  height: 12.5em;
+  padding: 0 2.4em;
+  background: var(--gacha-body);
+  border: var(--gacha-line);
+  border-radius: 1.6em 1.6em 2.4em 2.4em;
+  box-shadow: var(--gacha-shadow);
+}
+
+.gacha-foot {
+  width: 19em;
+  height: 1em;
+  margin: 0 auto;
+}
+
+#gachaKnob {
+  position: relative;
+  flex: none;
+  width: 8.4em;
+  height: 8.4em;
+  padding: 0;
+  border: var(--gacha-line);
+  border-radius: 50%;
+  background: var(--gacha-knob);
+  font-size: inherit;
+  cursor: grab;
+  /* A finger on it turns it instead of scrolling the page. */
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transform: rotate(var(--turn, 0deg));
+  transition: transform var(--turn-ms, 0ms) cubic-bezier(0.4, 0.1, 0.3, 1);
+}
+
+/* The bar you hold it by, with a dot at one end so the turn can be seen. */
+#gachaKnob::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 8%;
+  width: 2.4em;
+  height: 84%;
+  transform: translateX(-50%);
+  background: radial-gradient(circle at 50% 1.4em, var(--capsule-line) 0.45em, transparent 0.5em) var(--gacha-grip);
+  border: 0.18em solid var(--capsule-line);
+  border-radius: 1.2em;
+}
+
+#gachaKnob:active {
+  cursor: grabbing;
+}
+
+#gachaKnob[aria-disabled="true"] {
+  cursor: default;
+}
+
+#gachaKnob:focus-visible,
+#gachaCapsule:focus-visible {
+  outline: 3px solid var(--highlight-color);
+  outline-offset: 3px;
+}
+
+.gacha-chute {
+  position: relative;
+  flex: none;
+  width: 9.6em;
+  height: 9em;
+  background: var(--gacha-chute);
+  border: var(--gacha-line);
+  border-radius: 4.4em 4.4em 1.2em 1.2em;
+}
+
+/* Hides the capsule until it has fallen in; opening it needs the room outside. */
+[data-phase="dropped"] .gacha-chute {
+  clip-path: inset(0 -1em -1em -1em round 4.4em 4.4em 0 0);
+}
+
+#gachaCapsule {
+  position: absolute;
+  left: 50%;
+  bottom: 0.3em;
+  width: 7em;
+  height: 7em;
+  margin-left: -3.5em;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#gachaCapsule[hidden] {
+  display: none;
+}
+
+.capsule-half {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  border: 0.22em solid var(--capsule-line);
+}
+
+.capsule-top {
+  top: 0;
+  border-radius: 3.5em 3.5em 0 0;
+  background: linear-gradient(var(--capsule-shell), var(--capsule-shell)), var(--gacha-chute);
+}
+
+.capsule-bottom {
+  bottom: 0;
+  border-top-width: 0.12em;
+  border-radius: 0 0 3.5em 3.5em;
+  background: var(--capsule);
+}
+
+#gachaPrize {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 3.2em;
+  line-height: 1;
+  opacity: 0;
+}
+
+/* Falls in, bounces twice, then rocks to be picked up. */
+[data-phase="dropped"] #gachaCapsule {
+  animation:
+    gacha-drop var(--drop-ms) both,
+    gacha-rock 1.6s ease-in-out calc(var(--drop-ms) + 0.5s) infinite;
+}
+
+@keyframes gacha-drop {
+  0% { transform: translateY(-9.5em) rotate(-140deg); animation-timing-function: ease-in; }
+  45% { transform: translateY(0) rotate(-20deg); animation-timing-function: ease-out; }
+  62% { transform: translateY(-2.2em) rotate(8deg); animation-timing-function: ease-in; }
+  80% { transform: translateY(0) rotate(14deg); animation-timing-function: ease-out; }
+  90% { transform: translateY(-0.6em) rotate(5deg); animation-timing-function: ease-in; }
+  100% { transform: none; }
+}
+
+@keyframes gacha-rock {
+  0%, 60%, 100% { transform: none; }
+  70% { transform: rotate(-11deg); }
+  80% { transform: rotate(9deg); }
+  90% { transform: rotate(-5deg); }
+}
+
+[data-phase="opening"] #gachaCapsule {
+  z-index: 1;
+}
+
+[data-phase="opening"] .capsule-top {
+  animation: gacha-top var(--open-ms) ease-out both;
+}
+
+[data-phase="opening"] .capsule-bottom {
+  animation: gacha-bottom var(--open-ms) ease-out both;
+}
+
+[data-phase="opening"] #gachaPrize {
+  animation: gacha-prize var(--open-ms) cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+@keyframes gacha-top {
+  25% { transform: translateY(0) scale(1.06, 0.92); }
+  100% { transform: translate(-3.4em, -4em) rotate(-50deg); }
+}
+
+@keyframes gacha-bottom {
+  25% { transform: scale(1.06, 0.92); }
+  100% { transform: translateY(0.8em); }
+}
+
+@keyframes gacha-prize {
+  0%, 25% { opacity: 0; transform: scale(0.2); }
+  45% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(-0.5em) scale(1.35); }
+}
+
+/* Cute: the lid is a pair of cat ears. */
+[data-theme="cute"] .gacha-lid {
+  position: relative;
+  width: 21em;
+  background: none;
+  border: 0;
+}
+
+[data-theme="cute"] .gacha-lid::before,
+[data-theme="cute"] .gacha-lid::after {
+  content: '';
+  position: absolute;
+  top: 0.2em;
+  left: 0.6em;
+  width: 6.4em;
+  height: 6.4em;
+  background: #ff9db8;
+  border: var(--gacha-line);
+  border-radius: 1.2em 60% 0 60%;
+  transform: rotate(12deg);
+}
+
+[data-theme="cute"] .gacha-lid::after {
+  left: auto;
+  right: 0.6em;
+  border-radius: 60% 1.2em 60% 0;
+  transform: rotate(-12deg);
+}
+
+[data-theme="casino"] .gacha-body,
+[data-theme="casino"] .gacha-lid {
+  border-radius: 0.6em;
+}
+
+[data-theme="cyberpunk"] .gacha-body,
+[data-theme="cyberpunk"] .gacha-lid,
+[data-theme="cyberpunk"] .gacha-chute {
+  border-radius: 0;
+}
+
+[data-theme="cyberpunk"][data-mode] [data-phase="dropped"] .gacha-chute {
+  clip-path: inset(0 -1em -1em -1em);
+}
+
+[data-theme="cyberpunk"] .gacha-chute {
+  border-color: #ff00ff;
+  box-shadow: inset 0 0 1em #ff00ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-phase="turning"] .gacha-ball,
+  [data-phase="dropped"] #gachaCapsule {
+    animation: none;
+  }
+}
+
+/* Four tabs across a phone. */
+@media (max-width: 600px) {
+  #menu button {
+    font-size: 0.85rem;
+  }
+
+  /* The machine is 34em tall and gets the room the wheel gets. */
+  :root {
+    --gacha-u: clamp(6px, min(3.2vw, (100vh - 320px) / 34), 12.5px);
+    --gacha-u: clamp(6px, min(3.2vw, (100svh - 320px) / 34), 12.5px);
+  }
+
+  #gachaContainer {
+    margin-top: 12px;
+  }
+}
+
+@media (max-width: 380px) {
+  #menu button {
+    padding: 10px 2px;
+    font-size: 0.8rem;
+  }
+
+  /* Orbitron is a wide face: four of its tabs, and its title, need the help. */
+  [data-theme="cyberpunk"] #menu button {
+    font-size: 0.7rem;
+  }
+
+  [data-theme="cyberpunk"] #title {
+    font-size: 1.7em;
+    letter-spacing: 2px;
+  }
+}
+
+@media (max-width: 340px) {
+  [data-theme="cyberpunk"] #menu button span {
+    display: none;
+  }
+}
+
 /* ---------- Phones: last, so it outranks the rules above ---------- */
 
 /* Fingers need more to aim at than a mouse does. */
@@ -2301,7 +2733,8 @@ body[data-theme="cute"] {
 
   #wheelContainer,
   #cardContainer,
-  #slotContainer {
+  #slotContainer,
+  #gachaContainer {
     grid-column: 1;
     grid-row: 1 / -1;
     align-self: start;
@@ -2309,9 +2742,14 @@ body[data-theme="cute"] {
   }
 
   #wheelContainer,
-  #slotContainer {
+  #slotContainer,
+  #gachaContainer {
     position: sticky;
     top: 10px;
+  }
+
+  #gachaContainer {
+    margin-top: 0;
   }
 
   #wheelContainer {
@@ -2412,6 +2850,8 @@ body[data-theme="cute"] {
   }
 
   :root {
+    --gacha-u: min((100vh - 24px) / 34, 1.7vw);
+    --gacha-u: min((100svh - 24px) / 34, 1.7vw);
     --reel-w: min(80px, 11vw);
     --reel-item-h: 120px;
     --reel-dot: min(64px, 9vw);
@@ -2437,5 +2877,9 @@ body[data-theme="cute"] {
 @media (max-width: 600px) and (max-height: 600px) and (orientation: portrait) {
   #wheelContainer {
     width: min(90vw, 100%, max(200px, 100svh - 342px));
+  }
+
+  :root {
+    --gacha-u: max(5.6px, (100svh - 358px) / 34);
   }
 }
